@@ -10,6 +10,8 @@ struct ContentView: View {
             Group {
                 if desk.compact {
                     MiniAtelier(desk: desk)
+                } else if desk.page == .shop {
+                    Shop(desk: desk)
                 } else if desk.page == .home {
                     Atelier(desk: desk)
                 } else {
@@ -41,10 +43,18 @@ struct ContentView: View {
 
     private var header: some View {
         ZStack {
-            Text("Federfuchs").font(.system(size: 18, weight: .bold, design: .serif))
+            if desk.testingGame {
+                Button { desk.endTestGame() } label: {
+                    Label("Test beenden", systemImage: "xmark.circle.fill")
+                        .font(Ink.small.bold()).foregroundStyle(Ink.rust)
+                }.help("Zum eigenen Spielstand zurückkehren")
+            } else {
+                Text("Federfuchs").font(.system(size: 18, weight: .bold, design: .serif))
+            }
             HStack(spacing: 4) {
                 Spacer()
                 if !desk.compact {
+                    foxButton
                     sizeButton
                 }
                 Button {
@@ -59,9 +69,9 @@ struct ContentView: View {
                     sizeButton
                 } else {
                     Button {
-                    desk.navigate(desk.page == .settings ? .home : .settings)
-                } label: {
-                    Image(systemName: desk.page == .settings ? "xmark" : "gearshape").frame(width: 20)
+                        desk.navigate(desk.page == .settings ? .home : .settings)
+                    } label: {
+                        Image(systemName: desk.page == .settings ? "xmark" : "gearshape").frame(width: 20)
                     }.help("Einstellungen (⌘,)").accessibilityLabel("Einstellungen")
                 }
             }
@@ -69,6 +79,14 @@ struct ContentView: View {
         }
         .buttonStyle(SoftButton(quiet: true))
         .frame(height: 40)
+    }
+
+    private var foxButton: some View {
+        let title = desk.fox.outside ? "Zurück ins Atelier" : "Kurz auf den Schreibtisch"
+        return Button { desk.fox.toggle() } label: {
+            Image(systemName: desk.fox.outside ? "pawprint.fill" : "pawprint")
+                .foregroundStyle(desk.fox.outside ? Ink.green : Ink.dim).frame(width: 20)
+        }.help("\(title) (⌘D)").accessibilityLabel(title)
     }
 
     private var sizeButton: some View {
@@ -113,8 +131,18 @@ struct Atelier: View {
     private var game: Game { desk.game }
     var body: some View {
         VStack(spacing: 0) {
-            StudioScene(place: game.place, outfit: game.outfit, sleeping: desk.sleeping, typing: desk.typing)
+            StudioScene(place: game.place, outfit: game.outfit, sleeping: desk.sleeping && !desk.reminder.visible,
+                        typing: desk.typing, reminding: desk.reminder.holdingWhip, away: desk.fox.outside,
+                        fur: game.fur, machine: game.machine)
                 .frame(width: 440, height: 222) // grid: ok double the 111-pixel artwork
+                .overlay(alignment: .bottom) {
+                    if desk.reminder.visible {
+                        ReminderBanner(desk: desk)
+                            .padding(.horizontal, 12).padding(.vertical, 4)
+                            .background(Ink.paper, in: RoundedRectangle(cornerRadius: Ink.radius))
+                            .padding(.horizontal, 16).padding(.bottom, 8)
+                    }
+                }
             stats
             VStack(spacing: 12) {
                 if let reward = game.reward {
@@ -233,34 +261,44 @@ private struct MiniAtelier: View {
     let desk: Desk
     var body: some View {
         VStack(spacing: 0) {
-            StudioScene(place: desk.game.place, outfit: desk.game.outfit, sleeping: desk.sleeping, typing: desk.typing)
+            StudioScene(place: desk.game.place, outfit: desk.game.outfit, sleeping: desk.sleeping && !desk.reminder.visible,
+                        typing: desk.typing, reminding: desk.reminder.holdingWhip, away: desk.fox.outside,
+                        fur: desk.game.fur, machine: desk.game.machine)
                 .frame(height: 160)
-            Button { desk.toggleSize() } label: {
-                VStack(spacing: 4) {
-                    HStack {
-                        if desk.save.paused {
-                            Text("Zählung pausiert")
-                        } else if desk.game.reward != nil {
-                            Label("Geschafft!", systemImage: "checkmark.circle.fill")
-                        } else if let project = desk.game.active {
-                            Text("\(desk.game.words) / \(project.words) Wörter").monospacedDigit()
-                        } else {
-                            Text(desk.game.minimalist ? "Ziel setzen" : "Auftrag wählen")
-                        }
-                        Spacer()
-                        if desk.save.clock.running {
-                            Text(desk.save.clock.display(at: desk.now)).monospacedDigit()
-                        } else {
-                            Money(value: desk.game.coins)
-                        }
-                    }
-                    if let project = desk.game.active {
-                        Gauge(fraction: Double(desk.game.words) / Double(project.words))
-                    }
-                }.padding(.horizontal, 8).contentShape(Rectangle())
+            if desk.reminder.visible {
+                ReminderBanner(desk: desk).padding(.horizontal, 8).frame(height: 52)
+            } else {
+                status
             }
-            .buttonStyle(SoftButton(quiet: true))
-            .frame(height: 52).help("Atelier öffnen")
         }
+    }
+
+    private var status: some View {
+        Button { desk.toggleSize() } label: {
+            VStack(spacing: 4) {
+                HStack {
+                    if desk.save.paused {
+                        Text("Zählung pausiert")
+                    } else if desk.game.reward != nil {
+                        Label("Geschafft!", systemImage: "checkmark.circle.fill")
+                    } else if let project = desk.game.active {
+                        Text("\(desk.game.words) / \(project.words) Wörter").monospacedDigit()
+                    } else {
+                        Text(desk.game.minimalist ? "Ziel setzen" : "Auftrag wählen")
+                    }
+                    Spacer()
+                    if desk.save.clock.running {
+                        Text(desk.save.clock.display(at: desk.now)).monospacedDigit()
+                    } else {
+                        Money(value: desk.game.coins)
+                    }
+                }
+                if let project = desk.game.active {
+                    Gauge(fraction: Double(desk.game.words) / Double(project.words))
+                }
+            }.padding(.horizontal, 8).contentShape(Rectangle())
+        }
+        .buttonStyle(SoftButton(quiet: true))
+        .frame(height: 52).help("Atelier öffnen")
     }
 }

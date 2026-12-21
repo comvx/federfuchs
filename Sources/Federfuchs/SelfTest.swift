@@ -2,6 +2,17 @@ import AppKit
 import FederfuchsKit
 
 enum SelfTest {
+    static let browsers = BrowserAccess(
+        running: { [.init(browser: .chrome, pid: 0)] },
+        close: { targets, visit in
+            guard targets == [.init(browser: .chrome, pid: 0)] else { return .init(failed: true) }
+            let tab = TabLocation(browser: .chrome, pid: 0, windowBounds: nil, index: 0, tabCount: 1, frontWindow: false)
+            await visit.approach(tab)
+            await visit.retreat()
+            return .init(closed: 1)
+        },
+        authorize: { _, prompt in prompt ? .granted : .needsConsent }
+    )
     static func run(_ desk: Desk, window: NSWindow, file: URL) async {
         func check(_ condition: Bool, _ name: String) {
             if !condition { print("FAIL \(name)"); exit(1) }
@@ -27,6 +38,161 @@ enum SelfTest {
                 }
             }
             try? await Task.sleep(for: .milliseconds(120))
+        }
+        func waitUntil(_ label: String, _ ready: () -> Bool) async {
+            let end = ContinuousClock.now + .seconds(5)
+            while ContinuousClock.now < end && !ready() { try? await Task.sleep(for: .milliseconds(16)) }
+            check(ready(), label)
+        }
+        func debugShortcut() async {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
+                                         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                         context: nil, characters: "D", charactersIgnoringModifiers: "D",
+                                         isARepeat: false, keyCode: 2)!
+            let handled = NSApp.mainMenu?.performKeyEquivalent(with: event) == true
+            try? await Task.sleep(for: .milliseconds(150))
+            check(handled && desk.page == .debug, "Shift-Command-D menu shortcut opens Debug")
+        }
+        func debugChecks() async {
+            let original = desk.game
+            await debugShortcut()
+            await click(128, 146)
+            check(desk.page == .home && desk.sleeping, "Debug forces sleep")
+            await debugShortcut()
+            await click(48, 146)
+            check(desk.page == .home && desk.typing && !desk.sleeping && desk.game == original,
+                  "Debug typing animation preserves the word count")
+            await debugShortcut()
+            await click(264, 193)
+            check(desk.page == .home && desk.reminder.manual && desk.reminder.stage == .warning(15),
+                  "Debug starts the 15-second warning with simulated Chrome")
+            desk.fox.synchronize()
+            check(!desk.fox.outside && desk.fox.spritePanel?.isVisible != true && desk.reminder.holdingWhip,
+                  "countdown and whip stay inside the studio")
+            await click(371, 239)
+            await waitUntil("cancel returns the fox") { !desk.reminder.visible && !desk.fox.outside }
+            await click(414, 20)
+            await click(161, 407)
+            check(desk.page == .debug, "settings opens Debug")
+            await click(76, 388)
+            check(desk.testingGame && desk.page == .shop && desk.game.coins == 5_000, "start test shop")
+            for (x, y, place) in [(110, 269, 4), (312, 269, 5), (110, 421, 6), (312, 421, 7)] {
+                await click(CGFloat(x), CGFloat(y))
+                check(desk.game.place == place, "buy " + Game.places[place].title)
+            }
+            await click(165, 108)
+            await click(300, 65)
+            check(desk.category == .outfits && desk.secondShelf, "open new hat shelf")
+            await click(110, 269)
+            check(desk.game.outfit == 4, "equip crown")
+            await click(265, 108)
+            await click(300, 65)
+            check(desk.category == .furs && desk.secondShelf, "open second fur shelf")
+            await click(312, 269)
+            check(desk.game.fur == 5, "equip ice blue")
+            await click(370, 108)
+            await click(312, 421)
+            check(desk.game.machine == 3 && desk.game.payout(Game.projects[0]) == 46, "Goldfeder improves payout")
+            await click(48, 500)
+            await click(318, 20)
+            await waitUntil("desktop actor wears the selected fur and crown") {
+                guard let pose = (desk.fox.spritePanel?.contentView as? ActorView)?.sprite else { return false }
+                return pose.outfit == 4 && pose.fur == 5 && desk.fox.outside
+            }
+            await click(318, 20)
+            await waitUntil("fox returns to volcano beach") { !desk.fox.outside }
+            await click(233, 20)
+            check(!desk.testingGame && desk.game == original, "exit test shop without real purchases")
+            await debugShortcut()
+            await click(222, 388)
+            check(desk.testingGame && desk.game.words == 49 && desk.game.reward == nil, "test mission almost complete")
+            desk.count(1)
+            check(desk.game.reward?.pay == 36, "test mission completes with one key")
+            await click(233, 20)
+            check(desk.game == original && !desk.testingGame, "real mission returns intact")
+            await debugShortcut()
+            await click(80, 426)
+            check(desk.testingGame && desk.game.reward?.letter != nil, "reward with a letter in test game")
+            await click(233, 20)
+            desk.sleeping = false
+            desk.typing = false
+        }
+        if !CommandLine.arguments.contains("--desktop-only") {
+            await debugChecks()
+            if CommandLine.arguments.contains("--debug-only") {
+                print("SELFTEST complete")
+                NSApp.terminate(nil)
+                return
+            }
+        }
+        func desktopChecks() async {
+            await click(318, 20)
+            await waitUntil("paw button opens desktop actor") { desk.fox.spritePanel?.isVisible == true }
+            guard let sprite = desk.fox.spritePanel, let actor = sprite.contentView as? ActorView else { exit(1) }
+            check(desk.fox.outside && sprite.ignoresMouseEvents && !sprite.canBecomeKey && !sprite.canBecomeMain,
+                  "desktop actor cannot consume mouse or keyboard input")
+            await waitUntil("fox travels outside the room") { !window.frame.contains(sprite.frame.origin) }
+            await click(318, 20)
+            await waitUntil("paw button recalls fox") { !desk.fox.outside && !sprite.isVisible }
+            await click(318, 20)
+            await waitUntil("paw visit settles next to panel") { actor.sprite?.pose == .idle && sprite.isVisible }
+            let standing = sprite.frame
+            try? await Task.sleep(for: .milliseconds(640))
+            check(sprite.frame == standing && actor.sprite?.pose == .idle, "fox stays put beside window")
+            await waitUntil("paw visit ends automatically") { !desk.fox.outside && !sprite.isVisible }
+            await click(318, 20)
+            await waitUntil("second visit starts") { sprite.isVisible }
+            let original = desk.game
+            desk.count(1)
+            await waitUntil("typing recalls fox to studio") { !desk.fox.outside && !sprite.isVisible }
+            desk.game = original
+            desk.reminder.reset()
+            await click(414, 20)
+            await click(188, 364)
+            check(desk.page == .reminders, "open reminder settings")
+            await click(200, 143)
+            check(desk.reminderSettings.minutes == 6, "change idle duration")
+            await click(369, 109)
+            await waitUntil("preview uses a stand-in tab") { desk.fox.markerPanel?.isVisible == true }
+            await waitUntil("whip reaches contact frame") { actor.sprite?.pose == .strike(DesktopFox.contact) }
+            guard let badge = desk.fox.markerPanel, let tag = badge.contentView as? TabMarker else { exit(1) }
+            let contact = badge.convertPoint(toScreen: tag.closePoint)
+            let feet = sprite.convertPoint(toScreen: ActorView.pivot(right: actor.right))
+            let expected = ActorView.feet(atImpact: contact, right: actor.right)
+            check(abs(expected.x - feet.x) <= 1 && abs(expected.y - feet.y) <= 1, "whip strikes tab close icon")
+            check(badge.ignoresMouseEvents && !badge.canBecomeKey, "target accepts no input")
+            await waitUntil("preview finishes and returns fox") {
+                !desk.reminder.visible && !desk.fox.outside && !badge.isVisible && !sprite.isVisible
+            }
+            check(desk.page == .home && desk.game.words == 0, "preview leaves game unchanged")
+            desk.reminder.preview()
+            await waitUntil("second preview starts") { desk.reminder.away }
+            desk.reminder.reset()
+            await waitUntil("cancel hides both overlays") { !badge.isVisible && !sprite.isVisible }
+            desk.reminder.testYouTube(immediately: true)
+            await waitUntil("simulated live target is visible") { badge.isVisible && desk.fox.outside }
+            await waitUntil("fox returns even while the close result is displayed") {
+                desk.reminder.message == "1 YouTube-Tab geschlossen" && !desk.fox.outside && !sprite.isVisible
+            }
+            desk.fox.synchronize()
+            check(!desk.fox.outside && !desk.reminder.holdingWhip && !badge.isVisible,
+                  "close result does not send fox out again")
+            desk.reminder.reset()
+            let now = Date()
+            var whip = ReminderSettings()
+            whip.closeYouTube = false
+            desk.reminder.wrote(at: now - whip.delay)
+            desk.reminder.tick(at: now, settings: whip, eligible: true)
+            desk.fox.synchronize()
+            check(!desk.fox.outside && desk.reminder.holdingWhip && !sprite.isVisible,
+                  "whip-only reminder stays in the window")
+            desk.reminder.reset()
+        }
+        await desktopChecks()
+        if CommandLine.arguments.contains("--desktop-only") {
+            print("SELFTEST complete")
+            NSApp.terminate(nil)
+            return
         }
         func closeAboutWindow() async {
             NSApp.orderFrontStandardAboutPanel(nil)
@@ -66,8 +232,8 @@ enum SelfTest {
             try? await Task.sleep(for: .milliseconds(200))
             await click(300, 500)
             check(desk.page == .shop, "click shop")
-            await click(110, 108)
-            check(desk.outfits, "click outfits")
+            await click(165, 108)
+            check(desk.category == .outfits, "click outfits")
             await click(48, 500)
             await click(364, 284)
             check(desk.page == .timer, "click timer")
@@ -123,7 +289,7 @@ enum SelfTest {
         try? await Task.sleep(for: .seconds(1))
         check(desk.save.clock.running && !desk.typing, "timer and idle callbacks")
         desk.save = Save()
-        desk.outfits = false
+        desk.openStore(.places)
         desk.navigate(.home)
         desk.count(250)
         try? await Task.sleep(for: .milliseconds(200))
@@ -131,15 +297,15 @@ enum SelfTest {
         await click(220, 420)
         check(desk.game.coins == 36 && desk.page == .projects && desk.game.active == nil, "claim and choose mission")
         await click(300, 500)
-        await click(312, 276)
+        await click(312, 269)
         check(desk.game.coins == 36 && desk.game.place == 0, "unaffordable purchase blocked")
         await closeAboutWindow()
-        await click(110, 108)
-        await click(312, 276)
+        await click(165, 108)
+        await click(312, 269)
         check(desk.game.coins == 1 && desk.game.outfit == 1, "buy scarf")
-        await click(110, 276)
+        await click(110, 269)
         check(desk.game.outfit == 0, "remove scarf")
-        await click(312, 276)
+        await click(312, 269)
         check(desk.game.coins == 1 && desk.game.outfit == 1, "equip owned item without charging")
         await click(135, 500)
         await closeAboutWindow()
@@ -160,8 +326,8 @@ enum SelfTest {
         await click(110, 128)
         check(desk.unread == 0 && desk.game.owns(Game.places[3]), "read letter and unlock gift")
         await click(100, 284)
-        check(desk.page == .shop && !desk.outfits, "show gift in shop")
-        await click(312, 436)
+        check(desk.page == .shop && desk.category == .places, "show gift in shop")
+        await click(312, 421)
         check(desk.game.place == 3, "equip gift")
         await click(220, 500)
         await click(370, 380)

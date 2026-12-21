@@ -35,6 +35,24 @@ struct Options: View {
             Toggle("Zählung pausieren", isOn: $desk.save.paused)
             Rule()
             Toggle("Immer im Vordergrund", isOn: Binding(get: { desk.save.pinned }, set: { desk.setPinned($0) }))
+            Button { desk.navigate(.reminders) } label: {
+                HStack {
+                    Image(systemName: "bell.fill")
+                    Text("Schreiberinnerung & YouTube")
+                    Spacer()
+                    Text(desk.reminderSettings.enabled ? "\(desk.reminderSettings.minutes) Min." : "Aus")
+                    Image(systemName: "chevron.right")
+                }
+            }
+            Button { desk.navigate(.debug) } label: {
+                HStack {
+                    Image(systemName: "ladybug.fill")
+                    Text("Debug-Modus")
+                    Spacer()
+                    Text("⇧⌘D")
+                    Image(systemName: "chevron.right")
+                }
+            }
         }.toggleStyle(.switch).controlSize(.small)
     }
 }

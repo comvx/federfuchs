@@ -77,6 +77,7 @@ extension Pixels {
     }
 
     func ambient(_ place: Int, _ frame: Int) {
+        if place >= 4 { outdoorAmbient(place, frame); return }
         for i in 0..<2 {
             for y in 0..<9 {
                 let phase = (frame + y*2 + i*6) % 12
@@ -94,7 +95,7 @@ extension Pixels {
         }
     }
 
-    func typewriter(_ frame: Int) {
+    func typewriter(_ frame: Int, machine: Int = 0) {
         let ink: RGB = 0x36232e
         let shift = 6 - frame % 6
         // Carriage, platen and paper.
@@ -110,6 +111,12 @@ extension Pixels {
         for x in [111+shift,150+shift] {
             box(x-2,62,x+2,70,ink)
             box(x-1,63,x+1,66,0x67505a)
+        }
+        switch machine {
+        case 1: vintageTypewriter(); return
+        case 2: electricTypewriter(frame); return
+        case 3: gildedTypewriter(); return
+        default: break
         }
         // Enamel housing, chrome inset and brass badge.
         shape([(105,95),(108,74),(112,69),(150,69),(154,74),(157,95),(154,97),(107,97)],0x18444c,ink)
@@ -130,5 +137,108 @@ extension Pixels {
         box(101,92,156,95,ink)
         box(102,93,155,94,0x389a90)
         box(119,92,138,93,0xffca6b)
+    }
+}
+
+private extension Pixels {
+    func vintageTypewriter() {
+        let ink: RGB = 0x38222b, chrome: RGB = 0xf9e2c7
+        // Rounded lacquer shell with two ribbon spools and chrome return lever.
+        for x in [114,148] {
+            oval(x,70,5,4,ink)
+            oval(x,70,4,3,0xa64339)
+            oval(x,69,2,1,chrome)
+        }
+        line([(151,71),(157,70),(161,60),(167,60)],ink)
+        box(162,58,168,61,ink)
+        box(163,59,167,60,chrome)
+        shape([(103,92),(105,75),(110,70),(152,70),(157,75),(159,93),
+               (155,98),(108,98)],0x882636,ink)
+        shape([(106,88),(107,76),(112,71),(149,71),(155,76),(156,90)],0xe23a32)
+        line([(108,79),(110,74),(114,72),(147,72),(152,74)],0xff9870)
+        box(115,73,121,73,0xffe6ac)
+        line([(106,82),(154,82)],0xffcc8b)
+        oval(132,76,8,4,ink)
+        oval(132,76,7,3,chrome)
+        line([(128,77),(130,75),(131,77),(133,75),(135,76)],0xbc4337)
+        shape([(105,93),(112,81),(150,81),(157,93)],ink)
+        for row in 0...2 {
+            for col in 0...8 {
+                let x = 113+col*5-row, y = 83+row*4
+                oval(x,y,2,1,0xd39073)
+                box(x-1,y-1,x+1,y,chrome)
+            }
+        }
+        box(101,93,160,96,ink)
+        box(103,94,158,95,0xff6044)
+        box(120,93,144,95,chrome)
+    }
+
+    func electricTypewriter(_ frame: Int) {
+        let ink: RGB = 0x17192e, neon: RGB = 0x78f5fb
+        // Low, angular cover, illuminated touch keys and a miniature level meter.
+        shape([(103,96),(103,80),(112,68),(151,68),(160,80),(160,96),
+               (156,98),(107,98)],0x233057,ink)
+        shape([(106,79),(113,69),(149,69),(157,79)],0x384b8f)
+        line([(107,79),(114,70),(148,70),(155,79)],0x639bfd)
+        box(117,71,145,77,ink)
+        box(119,73,132,75,0x23677e)
+        box(119,73,125+frame%6,75,neon)
+        for x in [135,138,141] { dot(x,74,neon) }
+        for x in [105,154] {
+            box(x,81,x+3,90,0x0b1936)
+            for y in [82,85,88] { box(x+1,y,x+2,y,0x559df1) }
+        }
+        box(109,79,153,92,ink)
+        for y in 0...2 {
+            for x in 0...8 {
+                let a = 111+x*5-y, b = 80+y*4
+                box(a,b,a+3,b+2,0x334579)
+                box(a,b,a+3,b,0x6794f6)
+                dot(a+1,b+1,neon)
+            }
+        }
+        line([(102,94),(109,94),(114,96),(149,96),(154,94),(161,94)],neon)
+        box(120,92,143,94,0x6489e0)
+        box(122,92,141,92,neon)
+        star(157,70,2,neon)
+    }
+
+    func gildedTypewriter() {
+        let ink: RGB = 0x231a2a, gold: RGB = 0xfabb40, gleam: RGB = 0xfff8aa
+        // Stepped Art Deco case, gilt sunburst, dark keys and emerald inlay.
+        for x in [105,151] {
+            box(x,66,x+6,96,ink)
+            box(x+1,67,x+5,93,0xbc6c2c)
+            box(x+2,67,x+3,91,gleam)
+            oval(x+3,66,3,3,ink)
+            oval(x+3,66,2,2,gold)
+            dot(x+3,65,gleam)
+        }
+        shape([(106,94),(106,73),(114,73),(114,69),(122,69),(122,66),
+               (141,66),(141,69),(149,69),(149,73),(156,73),(156,94)],gold,ink)
+        box(110,74,152,91,ink)
+        box(116,70,147,76,ink)
+        box(123,67,140,75,ink)
+        for x in stride(from:113,through:149,by:4) {
+            line([(131,80),(x,69+abs(x-131)/3)],gold)
+        }
+        oval(131,76,6,5,ink)
+        oval(131,76,5,4,gleam)
+        shape([(131,72),(135,76),(131,79),(127,76)],0x11866e)
+        box(130,74,131,75,0x9cffe0)
+        box(107,80,155,93,0xc97a2b)
+        for row in 0...2 {
+            for col in 0...8 {
+                let x = 111+col*5-row, y = 81+row*4
+                box(x,y,x+3,y+2,ink)
+                box(x+1,y,x+2,y,gleam)
+            }
+        }
+        box(100,93,161,98,ink)
+        box(101,94,160,95,gold)
+        box(104,97,157,97,0xe6a641)
+        box(120,92,142,94,gleam)
+        for x in [101,158] { star(x,92,2,gleam) }
     }
 }

@@ -25,7 +25,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             exit(1)
         }
         let file = override ?? URL.applicationSupportDirectory.appending(path: "Federfuchs/Spielstand.json")
-        desk = Desk(file: file)
+        desk = Desk(file: file, browsers: testing ? SelfTest.browsers : .live)
         let frame = NSRect(origin: .zero, size: Ink.panelSize)
         panel = DeskPanel(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                         backing: .buffered, defer: false)
@@ -40,6 +40,10 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         panel.isFloatingPanel = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.level = desk.save.pinned ? .floating : .normal
+        desk.panelVisible = { [weak panel] in
+            guard let panel else { return false }
+            return panel.isVisible && !panel.isMiniaturized && panel.occlusionState.contains(.visible)
+        }
         desk.pinWindow = { [weak self] pin in self?.panel.level = pin ? .floating : .normal }
         desk.resize = { [weak self] compact in
             guard let panel = self?.panel else { return }
@@ -64,6 +68,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             panel.setFrameAutosaveName("Federfuchs")
             panel.setContentSize(Ink.panelSize)
         }
+        if env["APP_SNAPSHOT"] == nil { desk.fox.install(desk: desk, panel: panel) }
         buildMenus()
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
@@ -73,6 +78,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             Task { await SelfTest.run(desk, window: panel, file: file) }
         } else {
             desk.start()
+            if CommandLine.arguments.contains("--debug-mode") { desk.navigate(.debug) }
         }
     }
 
@@ -109,6 +115,10 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         app.addItem(withTitle: "Über Federfuchs", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Einstellungen …", action: #selector(settings), keyEquivalent: ",").target = self
+        // AppKit compares charactersIgnoringModifiers, which retains Shift.
+        let debug = app.addItem(withTitle: "Debug-Modus …", action: #selector(debugMode), keyEquivalent: "D")
+        debug.keyEquivalentModifierMask = [.command, .shift]
+        debug.target = self
         app.addItem(.separator())
         app.addItem(withTitle: "Federfuchs ausblenden", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: "Federfuchs beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -126,6 +136,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             item.tag = index
         }
         view.addItem(.separator())
+        view.addItem(withTitle: "Kurz auf den Schreibtisch", action: #selector(toggleFox), keyEquivalent: "d").target = self
         view.addItem(withTitle: "Kompaktansicht", action: #selector(toggleSize), keyEquivalent: "k").target = self
         view.addItem(withTitle: "Timer", action: #selector(timer), keyEquivalent: "t").target = self
         view.addItem(withTitle: "Zählung pausieren", action: #selector(pauseCounting), keyEquivalent: "p").target = self
@@ -145,6 +156,9 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             }
             return valid
         }
+        if item.action == #selector(toggleFox) {
+            item.title = desk.fox.outside ? "Zurück ins Atelier" : "Kurz auf den Schreibtisch"
+        }
         if item.action == #selector(toggleSize) {
             item.state = desk.compact ? .on : .off
         }
@@ -157,8 +171,14 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
     @objc private func go(_ item: NSMenuItem) {
         if desk.pages.indices.contains(item.tag) { desk.navigate(desk.pages[item.tag]) }
     }
+    @objc private func toggleFox() { desk.fox.toggle() }
     @objc private func toggleSize() { desk.toggleSize() }
     @objc private func settings() { desk.navigate(.settings) }
+    @objc private func debugMode() {
+        if panel.isMiniaturized { panel.deminiaturize(nil) }
+        panel.makeKeyAndOrderFront(nil)
+        desk.navigate(.debug)
+    }
     @objc private func timer() { desk.navigate(.timer) }
     @objc private func pauseCounting() { desk.save.paused.toggle() }
 }

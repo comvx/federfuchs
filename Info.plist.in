@@ -14,5 +14,6 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDevelopmentRegion</key><string>de</string>
 <key>NSInputMonitoringUsageDescription</key><string>Federfuchs zählt Anschläge beim Schreiben in anderen Apps. Es liest und speichert keine Tasteninhalte.</string>
+<key>NSAppleEventsUsageDescription</key><string>Federfuchs prüft Tab-Adressen lokal und schließt nur YouTube-Tabs, nach Vorwarnung oder auf deinen ausdrücklichen Befehl.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

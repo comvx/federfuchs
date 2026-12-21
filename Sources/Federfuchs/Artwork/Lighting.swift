@@ -25,7 +25,7 @@ extension Pixels {
         [(47,0),(67,8),(85,11),(104,9),(122,3),(142,7),(161,10),(179,7),(194,0)]
     }
 
-    private func glow(_ x: Int, _ y: Int, _ radius: Int, _ color: RGB, _ amount: Int) {
+    func glow(_ x: Int, _ y: Int, _ radius: Int, _ color: RGB, _ amount: Int) {
         for a in max(0,x-radius)...min(219,x+radius) {
             for b in max(0,y-radius)...min(110,y+radius) {
                 let distance = (a-x)*(a-x) + (b-y)*(b-y)
@@ -36,7 +36,7 @@ extension Pixels {
         }
     }
 
-    private func blend(_ a: RGB, _ b: RGB, _ opacity: Int) -> RGB {
+    func blend(_ a: RGB, _ b: RGB, _ opacity: Int) -> RGB {
         let w = RGB(opacity)
         let rb = ((a & 0xff00ff)*(256-w) + (b & 0xff00ff)*w) >> 8
         let g = ((a & 0xff00)*(256-w) + (b & 0xff00)*w) >> 8

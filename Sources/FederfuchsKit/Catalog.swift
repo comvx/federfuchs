@@ -28,12 +28,59 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum ShopCategory: String, CaseIterable, Identifiable, Sendable {
+    case places, outfits, furs, machines
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .places: "Orte"
+        case .outfits: "Outfits"
+        case .furs: "Fellfarben"
+        case .machines: "Maschinen"
+        }
+    }
+
+    public var items: [ShopItem] {
+        switch self {
+        case .places: Game.places
+        case .outfits: Game.outfits
+        case .furs: Game.furs
+        case .machines: Game.machines
+        }
+    }
+}
+
 public struct ShopItem: Identifiable, Equatable, Sendable {
-    public var id: String { (place ? "place-" : "outfit-") + String(index) }
+    // These identifiers are already stored in players' inventories.
+    public var id: String {
+        switch category {
+        case .places: "place-\(index)"
+        case .outfits: "outfit-\(index)"
+        case .furs: "fur-\(index)"
+        case .machines: "machine-\(index)"
+        }
+    }
     public let title: String
-    public let place: Bool
+    public let category: ShopCategory
     public let index: Int
     public let price: Int?
+    let bonusPercent: Int
+
+    init(_ title: String, _ category: ShopCategory, index: Int, price: Int?, bonusPercent: Int = 0) {
+        self.title = title
+        self.category = category
+        self.index = index
+        self.price = price
+        self.bonusPercent = bonusPercent
+    }
+
+    public var place: Bool { category == .places }
+    public var detail: String? {
+        guard category == .machines else { return nil }
+        return bonusPercent == 0 ? "Standardmodell" : "\(bonusPercent) % mehr Grundlohn"
+    }
 }
 
 public struct Letter: Identifiable, Codable, Equatable, Sendable {
@@ -57,17 +104,41 @@ extension Game {
     ]
 
     public static let places = [
-        ShopItem(title: "Dachatelier", place: true, index: 0, price: 0),
-        ShopItem(title: "Leuchtturm", place: true, index: 1, price: 120),
-        ShopItem(title: "Berghütte", place: true, index: 2, price: 480),
-        ShopItem(title: "Sternwarte", place: true, index: 3, price: nil),
+        ShopItem("Dachatelier", .places, index: 0, price: 0),
+        ShopItem("Leuchtturm", .places, index: 1, price: 120),
+        ShopItem("Berghütte", .places, index: 2, price: 480),
+        ShopItem("Sternwarte", .places, index: 3, price: nil),
+        ShopItem("Palmenstrand", .places, index: 4, price: 30),
+        ShopItem("Weltraum", .places, index: 5, price: 300),
+        ShopItem("Gipfelwiese", .places, index: 6, price: 85),
+        ShopItem("Vulkanstrand", .places, index: 7, price: 220),
     ]
 
     public static let outfits = [
-        ShopItem(title: "Ohne Accessoire", place: false, index: 0, price: 0),
-        ShopItem(title: "Waldschal", place: false, index: 1, price: 35),
-        ShopItem(title: "Rotes Barett", place: false, index: 2, price: 150),
-        ShopItem(title: "Zauberhut", place: false, index: 3, price: nil),
+        ShopItem("Ohne Accessoire", .outfits, index: 0, price: 0),
+        ShopItem("Waldschal", .outfits, index: 1, price: 35),
+        ShopItem("Rotes Barett", .outfits, index: 2, price: 150),
+        ShopItem("Zauberhut", .outfits, index: 3, price: nil),
+        ShopItem("Königskrone", .outfits, index: 4, price: 240),
+        ShopItem("Sonnenhut", .outfits, index: 5, price: 25),
+        ShopItem("Piratenhut", .outfits, index: 6, price: 95),
+        ShopItem("Zylinder", .outfits, index: 7, price: 175),
+    ]
+
+    public static let furs = [
+        ShopItem("Fuchsrot", .furs, index: 0, price: 0),
+        ShopItem("Polarweiß", .furs, index: 1, price: 30),
+        ShopItem("Silbergrau", .furs, index: 2, price: 55),
+        ShopItem("Schokobraun", .furs, index: 3, price: 40),
+        ShopItem("Rosé", .furs, index: 4, price: 70),
+        ShopItem("Eisblau", .furs, index: 5, price: 110),
+    ]
+
+    public static let machines = [
+        ShopItem("Waldgrün", .machines, index: 0, price: 0),
+        ShopItem("Kirschrot", .machines, index: 1, price: 35, bonusPercent: 10),
+        ShopItem("Mitternacht", .machines, index: 2, price: 160, bonusPercent: 20),
+        ShopItem("Goldfeder", .machines, index: 3, price: 420, bonusPercent: 35),
     ]
 
     // Keys are completed project counts. Only awarding a project can trigger delivery.

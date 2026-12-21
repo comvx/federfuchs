@@ -68,6 +68,13 @@ public struct Game: Codable, Equatable, Sendable {
     public private(set) var outfit = 0
     public private(set) var journal: [Entry] = []
 
+    // Saves from the original two-tab shop omit these selections. Free items
+    // are available even when their IDs were never written to the inventory.
+    private var selectedFur: Int?
+    private var selectedMachine: Int?
+    public var fur: Int { selection(selectedFur, in: Self.furs) }
+    public var machine: Int { selection(selectedMachine, in: Self.machines) }
+
     public init() {}
 
     public var ratio: Int {
@@ -131,6 +138,7 @@ public struct Game: Codable, Equatable, Sendable {
     public func payout(_ project: Project) -> Int {
         if project.scope == 0 { return project.words }
         let percent = 100 + 25 * (level(.quality) - 1) + (mood >= 70 ? 20 : 0)
+            + Self.machines[machine].bonusPercent
         return project.pay * percent / 100
     }
 
@@ -215,23 +223,38 @@ public struct Game: Codable, Equatable, Sendable {
         return true
     }
 
+    private func selection(_ index: Int?, in items: [ShopItem]) -> Int {
+        guard let index, items.indices.contains(index), owns(items[index]) else { return 0 }
+        return index
+    }
+
     public func owns(_ item: ShopItem) -> Bool {
-        inventory.contains(item.id)
+        item.price == 0 || inventory.contains(item.id)
     }
 
     public func equipped(_ item: ShopItem) -> Bool {
-        (item.place ? place : outfit) == item.index
+        switch item.category {
+        case .places: place == item.index
+        case .outfits: outfit == item.index
+        case .furs: fur == item.index
+        case .machines: machine == item.index
+        }
     }
 
     @discardableResult
     public mutating func select(_ item: ShopItem) -> Bool {
-        guard !equipped(item), (item.place ? Self.places : Self.outfits).contains(item) else { return false }
+        guard !equipped(item), item.category.items.contains(item) else { return false }
         if !owns(item) {
             guard let cost = item.price, coins >= cost else { return false }
             coins -= cost
             inventory.insert(item.id)
         }
-        if item.place { place = item.index } else { outfit = item.index }
+        switch item.category {
+        case .places: place = item.index
+        case .outfits: outfit = item.index
+        case .furs: selectedFur = item.index
+        case .machines: selectedMachine = item.index
+        }
         return true
     }
 }

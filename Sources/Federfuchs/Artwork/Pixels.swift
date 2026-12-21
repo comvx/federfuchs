@@ -6,13 +6,25 @@ typealias Dot = (Int, Int)
 
 /// Integer coordinates, inclusive bounds. All colors are packed 0xRRGGBB.
 final class Pixels {
-    var buffer = Array(repeating: RGB(0), count: 220 * 111)
-    var seed: UInt32 = 42
+    var buffer: [RGB]
+    let height: Int
 
-    func image() -> CGImage {
-        let data = buffer.withUnsafeBytes { Data($0) }
-        let format = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
-        return CGImage(width: 220, height: 111, bitsPerComponent: 8, bitsPerPixel: 32, // grid: ok exact pixel sprite height
+    init(height: Int = 111) {
+        self.height = height
+        buffer = Array(repeating: 0, count: 220 * height)
+    }
+
+    var seed: UInt32 = 42
+    var coat = FoxCoat.at(0)
+
+    func image(transparent: Bool = false) -> CGImage {
+        let alpha: CGImageAlphaInfo = transparent ? .premultipliedFirst : .noneSkipFirst
+        // The desktop sprite reserves zero for transparent pixels.
+        let pixels = transparent ? buffer.map { $0 == 0 ? 0 : $0 | 0xff000000 } : buffer
+
+        let data = pixels.withUnsafeBytes { Data($0) }
+        let format = CGBitmapInfo.byteOrder32Little.rawValue | alpha.rawValue
+        return CGImage(width: 220, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
                        bytesPerRow: 220 * 4, space: CGColorSpaceCreateDeviceRGB(),
                        bitmapInfo: CGBitmapInfo(rawValue: format),
                        provider: CGDataProvider(data: data as CFData)!, decode: nil,
@@ -25,12 +37,12 @@ final class Pixels {
     }
 
     func dot(_ x: Int, _ y: Int, _ c: RGB) {
-        guard x >= 0, x < 220, y >= 0, y < 111 else { return }
+        guard x >= 0, x < 220, y >= 0, y < height else { return }
         buffer[y * 220 + x] = c
     }
 
     func box(_ x: Int, _ y: Int, _ r: Int, _ b: Int, _ c: RGB) {
-        let left = max(0, x), top = max(0, y), right = min(219, r), bottom = min(110, b)
+        let left = max(0, x), top = max(0, y), right = min(219, r), bottom = min(height-1, b)
         guard left <= right, top <= bottom else { return }
         for j in top...bottom {
             for i in left...right { buffer[j * 220 + i] = c }

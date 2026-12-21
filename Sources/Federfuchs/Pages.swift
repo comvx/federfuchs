@@ -14,8 +14,10 @@ struct Pages: View {
             HStack {
                 Text(desk.page.title).font(Ink.title)
                 Spacer()
-                if [.shop, .skills, .projects].contains(desk.page) {
+                if [.skills, .projects].contains(desk.page) {
                     Money(value: game.coins)
+                } else if [.debug, .reminders].contains(desk.page) {
+                    Button("Zurück") { desk.navigate(.settings) }
                 } else if [.timer, .settings].contains(desk.page) {
                     Button("Zum Atelier") { desk.navigate(.home) }
                 }
@@ -26,13 +28,14 @@ struct Pages: View {
                     switch desk.page {
                     case .projects: projects
                     case .skills: skills
-                    case .shop: shop
                     case .mail: mail
                     case .goals: goals
                     case .journal: journal
                     case .settings: Options(desk: desk)
                     case .timer: TimerPage(desk: desk)
-                    case .home: EmptyView()
+                    case .reminders: ReminderOptions(desk: desk)
+                    case .debug: DebugOptions(desk: desk)
+                    case .home, .shop: EmptyView()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,39 +121,6 @@ struct Pages: View {
         }
     }
 
-    @ViewBuilder private var shop: some View {
-        Picker("Sortiment", selection: $desk.outfits) {
-            Text("Orte").tag(false)
-            Text("Outfits").tag(true)
-        }.pickerStyle(.segmented).labelsHidden()
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 8) {
-            ForEach(desk.outfits ? Game.outfits : Game.places) { item in
-                VStack(spacing: 8) {
-                    StudioScene(place: item.place ? item.index : game.place,
-                                outfit: item.place ? game.outfit : item.index, sleeping: false, typing: false)
-                        .frame(height: 92)
-                        .clipShape(RoundedRectangle(cornerRadius: Ink.radius))
-                        .accessibilityHidden(true)
-                    Text(item.title)
-                    if game.equipped(item) {
-                        Label("Aktiv", systemImage: "checkmark.circle.fill")
-                            .frame(height: 28).foregroundStyle(Ink.green)
-                    } else if game.owns(item) {
-                        Button("Auswählen") { desk.game.select(item) }
-                    } else if let price = item.price {
-                        Button { desk.game.select(item) } label: {
-                            HStack { Text("Kaufen"); Money(value: price) }
-                        }.disabled(game.coins < price)
-                    } else {
-                        Label("Briefgeschenk", systemImage: "lock.fill").font(Ink.small)
-                            .frame(height: 28).foregroundStyle(Ink.dim)
-                            .help("Wird über die Post im Auftragsmodus freigeschaltet.")
-                    }
-                }
-            }
-        }
-    }
-
     @ViewBuilder private var mail: some View {
         if game.letters.isEmpty {
             empty("envelope.open", "Noch keine Post", "Manchmal kommt beim Abschluss eines Auftrags ein Brief mit einem Geschenk.")
@@ -176,7 +146,7 @@ struct Pages: View {
             if desk.openLetter == letter.id {
                 Text(letter.body).font(.system(size: 16, design: .serif)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 Button("Geschenk ansehen") {
-                    desk.outfits = letter.id == 5
+                    desk.openStore(letter.id == 5 ? .outfits : .places)
                     desk.navigate(.shop)
                 }
             }

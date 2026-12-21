@@ -3,14 +3,14 @@ import FederfuchsKit
 import Observation
 
 enum Page: Int, CaseIterable {
-    case home, projects, skills, shop, mail, goals, journal, settings, timer
+    case home, projects, skills, shop, mail, goals, journal, settings, timer, reminders, debug
 
     var title: String {
-        ["Atelier", "Aufträge", "Talente", "Laden", "Post", "Ziele", "Journal", "Einstellungen", "Timer"][rawValue]
+        ["Atelier", "Aufträge", "Talente", "Laden", "Post", "Ziele", "Journal", "Einstellungen", "Timer", "Schreiberinnerung", "Debug-Modus"][rawValue]
     }
     var symbol: String {
         ["house.fill", "doc.text.fill", "sparkles", "bag.fill", "envelope.fill",
-         "target", "book.closed.fill", "gearshape.fill", "timer"][rawValue]
+         "target", "book.closed.fill", "gearshape.fill", "timer", "bell.fill", "ladybug.fill"][rawValue]
     }
 }
 
@@ -70,6 +70,8 @@ struct Save: Codable {
     var global = false
     var pinned = true
     var paused = false
+    // Optional for compatibility with saves made before reminders existed.
+    var reminders: ReminderSettings?
 }
 
 @Observable
@@ -79,10 +81,87 @@ final class Desk {
         get { save.game }
         set { save.game = newValue }
     }
+    private var regularSave: Save?
+    @ObservationIgnored private var regularDirty = false
+    var testingGame: Bool { regularSave != nil }
+
+    // All purchases, new letters, progress and timer changes in a test game
+    // live in memory. Quitting in the middle restores the saved game on launch.
+    func startTestGame(_ scenario: TestScenario) {
+        reminder.reset()
+        if regularSave == nil {
+            flush()
+            regularDirty = dirty
+            regularSave = save
+        }
+        var temporary = Save()
+        temporary.pinned = save.pinned
+        var options = ReminderSettings()
+        options.closeYouTube = false
+        temporary.reminders = options
+        temporary.game = scenario.game
+        save = temporary
+        lastActivity = .now
+        sleeping = false
+        typing = false
+        switch scenario {
+        case .shop:
+            openStore(.places, secondShelf: true)
+            navigate(.shop)
+        case .timer:
+            now = .now
+            save.clock.deadline = now + 5
+            navigate(.timer)
+        case .mission, .reward, .mail, .goal:
+            navigate(.home)
+        }
+    }
+
+    func endTestGame() {
+        guard let original = regularSave else { return }
+        reminder.reset()
+        save = original
+        dirty = regularDirty
+        regularSave = nil
+        pinWindow?(save.pinned)
+        permitted = save.global && CGPreflightListenEventAccess()
+        now = .now
+        sleeping = false
+        typing = false
+        lastActivity = now
+        openStore(.places)
+        navigate(.home)
+        show("Eigener Spielstand wieder aktiv")
+    }
+
+    func simulateTyping(_ enabled: Bool) {
+        navigate(.home)
+        lastActivity = enabled ? .now.addingTimeInterval(2.5) : .now.addingTimeInterval(-10)
+        sleeping = !enabled
+        typing = enabled
+    }
+
+    let fox = WorkspaceFox()
+    let reminder: ReminderController
+    var reminderSettings: ReminderSettings {
+        get { save.reminders ?? ReminderSettings() }
+        set {
+            reminder.reset()
+            save.reminders = newValue
+        }
+    }
+    @ObservationIgnored var panelVisible: () -> Bool = { false }
     var page = Page.home
     var compact = false
     @ObservationIgnored var resize: ((Bool) -> Void)?
-    var outfits = false
+    private(set) var category: ShopCategory = .places
+    var secondShelf = false
+
+    func openStore(_ category: ShopCategory, secondShelf: Bool = false) {
+        self.category = category
+        self.secondShelf = secondShelf && category.items.count > 4
+    }
+
     var openLetter: Int?
     var now = Date()
     var permitted = false
@@ -107,12 +186,14 @@ final class Desk {
     @ObservationIgnored private var localMonitor: Any?
     @ObservationIgnored private var baseline: UInt32?
 
-    init(file: URL) {
+    init(file: URL, browsers: BrowserAccess = BrowserAccess()) {
+        reminder = ReminderController(browsers: browsers)
         self.file = file
         save = Save()
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         do {
             save = try JSONDecoder().decode(Save.self, from: Data(contentsOf: file))
+            dirty = false
         } catch {
             writable = false
             storageError = "Spielstand nicht lesbar. Die Datei bleibt unverändert."
@@ -120,7 +201,7 @@ final class Desk {
     }
 
     func flush() {
-        guard dirty, writable else { return }
+        guard dirty, writable, !testingGame else { return }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(save).write(to: file, options: .atomic)
@@ -146,6 +227,7 @@ final class Desk {
 
     func navigate(_ destination: Page) {
         if compact { toggleSize() }
+        if destination != .home { reminder.reset() }
         page = destination
         openLetter = nil
         notice = nil
@@ -191,6 +273,8 @@ final class Desk {
     }
 
     func stop() {
+        reminder.reset()
+        fox.stop()
         pulse?.invalidate()
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         flush()
@@ -212,7 +296,8 @@ final class Desk {
             permitted = CGPreflightListenEventAccess()
             lastPermissionCheck = time
         }
-        if globalActive && !NSApp.isActive && !save.paused && game.reward == nil && game.active != nil {
+        let trackActivity = reminder.manual || (!save.paused && game.reward == nil && game.active != nil)
+        if globalActive && !NSApp.isActive && trackActivity {
             let current = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
             if current != baseline {
                 let session = CGSessionCopyCurrentDictionary() as? [String: Any]
@@ -236,17 +321,39 @@ final class Desk {
                 show(save.clock.onBreak ? "Zeit für eine Pause!" : "Pause vorbei. Bereit für die nächste Runde?")
             }
         }
-        if dirty && time.timeIntervalSince(lastSave) > 2 { flush() }
+        var options = reminderSettings
+        if testingGame { options.closeYouTube = false }
+        reminder.tick(at: time, settings: options, eligible: canRemind)
+        fox.synchronize()
+        if !testingGame && dirty && time.timeIntervalSince(lastSave) > 2 { flush() }
+    }
+
+    private var canRemind: Bool {
+        guard page == .home else { return false }
+        if reminder.manual {
+            guard panelVisible() else { return false }
+        } else {
+            guard !save.paused, game.active != nil, game.reward == nil, !save.clock.onBreak,
+                  panelVisible(), NSApp.isActive || globalActive else { return false }
+            guard Date().timeIntervalSince(lastActivity) >= reminderSettings.delay else { return true }
+        }
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session != nil && session?["CGSSessionScreenIsLocked"] as? Bool != true
     }
 
     func count(_ n: Int) {
+        guard n > 0 else { return }
+        fox.recall()
+        if reminder.manual || reminder.previewing { reminder.reset() }
         guard !save.paused, game.reward == nil, game.active != nil else { return }
         lastActivity = Date()
+        reminder.wrote(at: lastActivity)
         if !typing { typing = true }
         if sleeping { sleeping = false }
         for _ in 0..<n {
             game.typeKey()
             if game.reward != nil {
+                reminder.reset()
                 flush()
                 if page != .home { show("Geschafft! Im Atelier wartet dein Abschluss.") }
                 return

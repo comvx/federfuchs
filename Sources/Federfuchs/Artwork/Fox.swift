@@ -1,7 +1,7 @@
 extension Pixels {
-    func fox(_ outfit: Int, _ sleeping: Bool, _ typing: Bool, _ frame: Int) {
-        let ink: RGB = 0x38202a, fur: RGB = 0xf97930, red: RGB = 0xb74429
-        let gold: RGB = 0xffad42, white: RGB = 0xfff5d2, cream: RGB = 0xffd692
+    func fox(_ outfit: Int, _ sleeping: Bool, _ typing: Bool, _ frame: Int, reminding: Bool = false) {
+        let ink: RGB = 0x38202a, fur: RGB = coat.main, red: RGB = coat.shade
+        let gold: RGB = coat.light, white: RGB = coat.white, cream: RGB = coat.cream
         let bounce = sleeping ? 4+frame/5%2 : (typing ? frame%2 : frame/8%2)
         let wag = abs(3-frame/3%7)
         // Plume and pale tail tip.
@@ -31,13 +31,15 @@ extension Pixels {
         oval(88,93,6,3,ink)
         let left = typing ? (frame%2)*4 : 0
         oval(108,78,7,6,ink)
-        oval(108,78,6,4,0xb74429)
-        shape([(77,76),(82,74),(92,81),(104,83-left),(106,90-left),
-               (95,92),(86,90),(80,86)],ink)
-        shape([(78,76),(82,75),(91,82),(99,83-left),(99,89-left),
-               (90,90),(82,86)],red)
-        shape([(78,76),(81,75),(91,82),(97,84-left),(96,87-left),(86,86)],fur)
-        box(99,85-left,106,90-left,ink)
+        oval(108,78,6,4,coat.shade)
+        if !reminding {
+            shape([(77,76),(82,74),(92,81),(104,83-left),(106,90-left),
+                   (95,92),(86,90),(80,86)],ink)
+            shape([(78,76),(82,75),(91,82),(99,83-left),(99,89-left),
+                   (90,90),(82,86)],red)
+            shape([(78,76),(81,75),(91,82),(97,84-left),(96,87-left),(86,86)],fur)
+            box(99,85-left,106,90-left,ink)
+        }
         if outfit == 1 {
             shape([(69,67),(103,67),(102,76),(91,79),(79,77),(75,83),(74,91),
                    (63,89),(66,82),(70,74)],0x173c3e,ink)
@@ -47,6 +49,25 @@ extension Pixels {
             box(66,84,73,85,0xffd86f)
         }
 
+        foxHead(outfit, sleeping, typing, frame, bounce: bounce, reminding: reminding)
+        if sleeping {
+            for i in 0...2 {
+                let t = (frame+i*6)%18
+                let x = (outfit == 5 || outfit == 6 ? 132 : 120)+t, y = 46-t*2
+                let n = t<7 ? 4 : 6
+                for offset in [-1,0,1] {
+                    for dx in [-1,0,1] {
+                        line([(x+dx,y+offset),(x+dx+n,y+offset),(x+dx,y+n+offset),(x+dx+n,y+n+offset)],ink)
+                    }
+                }
+                line([(x,y),(x+n,y),(x,y+n),(x+n,y+n)],white)
+            }
+        }
+    }
+
+    func foxHead(_ outfit: Int, _ sleeping: Bool, _ typing: Bool, _ frame: Int, bounce: Int, reminding: Bool) {
+        let ink: RGB = 0x38202a, fur: RGB = coat.main, red: RGB = coat.shade
+        let gold: RGB = coat.light, white: RGB = coat.white, cream: RGB = coat.cream
         // Head sits on its own moving layer. Keep its features together.
         func face(_ points: [Dot], _ fill: RGB, _ stroke: RGB? = nil) {
             shape(points.map { ($0.0, $0.1+bounce) }, fill, stroke)
@@ -65,15 +86,15 @@ extension Pixels {
               (96,33),(103,33),(112,29),(113,46),(115,54),(119,57),(116,59),
               (120,62),(111,65),(98,68),(80,64)],fur)
         // Ears, sunlit fur, crown.
-        face([(65,35),(64,26),(65,22),(69,23),(76,29),(69,27),(66,38)],0x69312b)
-        face([(106,29),(112,24),(114,24),(116,31),(115,36),(112,28)],0x69312b)
-        face([(68,29),(78,36),(71,44),(68,39)],0x9b3d30)
-        face([(69,31),(76,36),(73,37),(71,41)],0xff9964)
-        face([(106,34),(113,28),(113,41)],0x9b3d30)
-        face([(108,34),(112,31),(111,37)],0xff9964)
+        face([(65,35),(64,26),(65,22),(69,23),(76,29),(69,27),(66,38)],coat.classic ? 0x69312b : coat.shade)
+        face([(106,29),(112,24),(114,24),(116,31),(115,36),(112,28)],coat.classic ? 0x69312b : coat.shade)
+        face([(68,29),(78,36),(71,44),(68,39)],coat.classic ? 0x9b3d30 : 0x884459)
+        face([(69,31),(76,36),(73,37),(71,41)],coat.classic ? 0xff9964 : 0xffada2)
+        face([(106,34),(113,28),(113,41)],coat.classic ? 0x9b3d30 : 0x884459)
+        face([(108,34),(112,31),(111,37)],coat.classic ? 0xff9964 : 0xffada2)
         face([(75,40),(81,34),(89,32),(96,34),(102,33),(106,37),
               (96,35),(87,37),(89,35),(81,37)],gold)
-        face([(81,41),(85,39),(83,42)],0xffb544)
+        face([(81,41),(85,39),(83,42)],(coat.classic ? 0xffb544 : coat.light))
         // White cheeks and smile.
         face([(64,57),(71,54),(79,55),(89,59),(96,55),(101,54),(108,58),
               (115,55),(118,57),(116,59),(120,62),(111,66),(101,69),
@@ -83,16 +104,25 @@ extension Pixels {
               (86,67),(73,63),(68,61),(71,59)],white)
         let y = 51+bounce
         for x in [86,109] {
-            box(x-3,y-7,x+1,y-6,cream)
-            if sleeping || (!typing && frame%18 == 14) {
-                line([(x-3,y),(x-2,y+2),(x+1,y+2),(x+3,y)],ink)
-                box(x-2,y+1,x+2,y+1,ink)
+            if reminding {
+                let tilt = x == 86 ? 1 : -1
+                for i in 0...1 {
+                    line([(x-4, y-8+i-tilt), (x+3, y-8+i+tilt)], ink)
+                }
             } else {
+                box(x-3,y-7,x+1,y-6,cream)
+            }
+            if sleeping || (!typing && frame%18 == 14) {
+                let eyelid: RGB = coat.dark ? 0x191629 : ink
+                line([(x-3,y),(x-2,y+2),(x+1,y+2),(x+3,y)],eyelid)
+                box(x-2,y+1,x+2,y+1,eyelid)
+            } else {
+                if coat.dark { oval(x,y,4,5,coat.light) }
                 oval(x,y,3,4,ink)
                 box(x,y-3,x+1,y-2,0xffffeb)
                 box(x-1,y+2,x,y+3,0x97503a)
             }
-            box(x-5,y+5,x,y+6,0xff9a76)
+            box(x-5,y+5,x,y+6,coat.cheek)
         }
         face([(96,55),(102,55),(102,57),(99,59),(96,57)],ink)
         box(97,y+4,98,y+4,0xa56349)
@@ -111,32 +141,22 @@ extension Pixels {
             face([(74,30),(77,26),(102,25),(105,29)],0xffb33b)
             star(89,17+bounce,2,0xffeb91)
             star(101,28+bounce,2,0xfffa8c)
-        }
-        if sleeping {
-            for i in 0...2 {
-                let t = (frame+i*6)%18
-                let x = 120+t, y = 46-t*2
-                let n = t<7 ? 4 : 6
-                for offset in [-1,0,1] {
-                    for dx in [-1,0,1] {
-                        line([(x+dx,y+offset),(x+dx+n,y+offset),(x+dx,y+n+offset),(x+dx+n,y+n+offset)],ink)
-                    }
-                }
-                line([(x,y),(x+n,y),(x,y+n),(x+n,y+n)],white)
-            }
+        } else if outfit >= 4 {
+            hat(outfit, bounce)
         }
     }
 
     // Two paws sit above the keys, alternating when an input event arrives.
-    func paws(_ typing: Bool, _ frame: Int) {
+    func paws(_ typing: Bool, _ frame: Int, reminding: Bool = false) {
         let ink: RGB = 0x38202a
         let left = typing ? (frame%2)*4 : 0
         let right = typing ? 4-left : 0
-        for (x,y) in [(113,80-right),(106,87-left)] {
+        for (x,y) in [(113,80-right),(106,87-left)] where !reminding || x == 113 {
             oval(x,y,8,5,ink)
-            oval(x,y-1,7,3,0x733333)
-            box(x-1,y-3,x+3,y-3,0xbe6242)
+            oval(x,y-1,7,3,coat.paw)
+            box(x-1,y-3,x+3,y-3,coat.pawLight)
             box(x+3,y+1,x+3,y+3,ink)
         }
+        if reminding { whip(frame) }
     }
 }

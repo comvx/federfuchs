@@ -14,5 +14,7 @@ let package = Package(
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(name: "FederfuchsKitTests", dependencies: ["FederfuchsKit"]),
+        .testTarget(name: "FederfuchsTests", dependencies: ["Federfuchs", "FederfuchsKit"],
+                    swiftSettings: [.defaultIsolation(MainActor.self)]),
     ]
 )

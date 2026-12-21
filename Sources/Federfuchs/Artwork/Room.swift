@@ -1,5 +1,6 @@
 extension Pixels {
     func room(_ place: Int) {
+        guard (0...3).contains(place) else { outdoor(place); return }
         let dark: RGB = 0x4c2830, wood: RGB = 0x96503b
         let trim: [RGB] = [0xb3623e,0x438888,0x76505a,0x50416b]
         box(0,0,219,110,dark)
