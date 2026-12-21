@@ -7,6 +7,14 @@ enum SelfTest {
             if !condition { print("FAIL \(name)"); exit(1) }
             print("PASS \(name)")
         }
+        if CommandLine.arguments.contains("--verify-relaunch") {
+            check(desk.storageError == nil && desk.game.outfit == 1 && desk.game.place == 3,
+                  "restart retains purchases and gifts")
+            check(desk.game.active == Game.projects[1] && desk.game.words == 2, "restart retains mission progress")
+            print("SELFTEST complete")
+            NSApp.terminate(nil)
+            return
+        }
         desk.start()
         try? await Task.sleep(for: .milliseconds(350))
         check(window.isVisible && window.canBecomeKey, "window accepts input")
@@ -18,7 +26,17 @@ enum SelfTest {
                     NSApp.postEvent(event, atStart: false)
                 }
             }
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+        func closeAboutWindow() async {
+            NSApp.orderFrontStandardAboutPanel(nil)
             try? await Task.sleep(for: .milliseconds(200))
+            let about = NSApp.windows.first { $0 !== window && $0.isVisible && $0.styleMask.contains(.titled) }
+            check(about != nil, "about panel opened from " + desk.page.title)
+            about?.performClose(nil)
+            // AppKit defers its last-window check to the following run loop.
+            try? await Task.sleep(for: .milliseconds(300))
+            check(window.isVisible && about?.isVisible != true, "auxiliary close keeps game alive")
         }
         do {
             await click(220, 500)
@@ -27,6 +45,10 @@ enum SelfTest {
             check(desk.page == .settings, "click settings")
             await click(48, 500)
             check(desk.page == .home, "click home")
+            await click(384, 20)
+            check(!desk.save.pinned && window.level == .normal, "unpin")
+            await click(384, 20)
+            check(desk.save.pinned && window.level == .floating, "pin")
             await click(350, 20)
             check(desk.compact && window.frame.size == Ink.miniSize, "compact layout")
             await click(294, 20)
@@ -49,6 +71,15 @@ enum SelfTest {
             await click(48, 500)
             await click(364, 284)
             check(desk.page == .timer, "click timer")
+            await click(250, 108)
+            check(desk.save.clock.onBreak, "select break")
+            await click(159, 237)
+            check(desk.save.clock.running, "click start")
+            await click(159, 237)
+            check(!desk.save.clock.running && desk.save.clock.paused != nil, "click pause")
+            await click(260, 237)
+            await click(187, 108)
+            check(!desk.save.clock.onBreak && desk.save.clock.paused == nil, "click reset and focus")
             await click(48, 500)
         }
         func key() {
@@ -91,6 +122,57 @@ enum SelfTest {
         desk.toggleTimer()
         try? await Task.sleep(for: .seconds(1))
         check(desk.save.clock.running && !desk.typing, "timer and idle callbacks")
-        NSApp.terminate(nil)
+        desk.save = Save()
+        desk.outfits = false
+        desk.navigate(.home)
+        desk.count(250)
+        try? await Task.sleep(for: .milliseconds(200))
+        check(desk.game.reward?.pay == 36, "first reward")
+        await click(220, 420)
+        check(desk.game.coins == 36 && desk.page == .projects && desk.game.active == nil, "claim and choose mission")
+        await click(300, 500)
+        await click(312, 276)
+        check(desk.game.coins == 36 && desk.game.place == 0, "unaffordable purchase blocked")
+        await closeAboutWindow()
+        await click(110, 108)
+        await click(312, 276)
+        check(desk.game.coins == 1 && desk.game.outfit == 1, "buy scarf")
+        await click(110, 276)
+        check(desk.game.outfit == 0, "remove scarf")
+        await click(312, 276)
+        check(desk.game.coins == 1 && desk.game.outfit == 1, "equip owned item without charging")
+        await click(135, 500)
+        await closeAboutWindow()
+        await click(380, 144)
+        check(desk.page == .home && desk.game.active == Game.projects[0], "start mission after shop")
+        await click(135, 500)
+        await click(277, 130)
+        check(desk.game.active == nil, "discard empty mission")
+        await click(380, 210)
+        check(desk.game.active == Game.projects[1] && desk.page == .home, "start different mission")
+        desk.count(599)
+        check(desk.game.letters.isEmpty, "no mail while typing")
+        key()
+        try? await Task.sleep(for: .milliseconds(150))
+        check(desk.game.reward?.letter != nil, "reward includes new mail")
+        await click(220, 420)
+        check(desk.page == .mail && desk.unread == 1, "navigate to inbox")
+        await click(110, 128)
+        check(desk.unread == 0 && desk.game.owns(Game.places[3]), "read letter and unlock gift")
+        await click(100, 284)
+        check(desk.page == .shop && !desk.outfits, "show gift in shop")
+        await click(312, 436)
+        check(desk.game.place == 3, "equip gift")
+        await click(220, 500)
+        await click(370, 380)
+        check(desk.game.level(.scope) == 2, "buy scope upgrade")
+        await click(135, 500)
+        await click(380, 210)
+        check(desk.game.active == Game.projects[1], "return to mission after upgrade")
+        desk.count(10)
+        print("SELFTEST complete")
+        window.performClose(nil)
+        try? await Task.sleep(for: .seconds(2))
+        check(false, "closing the game panel should quit")
     }
 }

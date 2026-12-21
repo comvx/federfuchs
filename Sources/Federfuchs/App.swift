@@ -12,7 +12,7 @@ struct FederfuchsApp {
     }
 }
 
-final class Companion: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     private var panel: NSPanel!
     private var desk: Desk!
     private let env = ProcessInfo.processInfo.environment
@@ -29,6 +29,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let frame = NSRect(origin: .zero, size: Ink.panelSize)
         panel = DeskPanel(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                         backing: .buffered, defer: false)
+        panel.delegate = self
         panel.title = "Federfuchs"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -85,7 +86,15 @@ final class Companion: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         desk?.flush()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    // AppKit can report "last window closed" when an auxiliary window closes
+    // while the floating NSPanel is still visible. Only the game panel owns quit.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === panel else { return }
+        desk.flush()
+        // Let AppKit finish closing the panel before starting termination.
+        Task { @MainActor in NSApp.terminate(nil) }
+    }
+
     func applicationWillTerminate(_ notification: Notification) { desk?.stop() }
 
     private func buildMenus() {
