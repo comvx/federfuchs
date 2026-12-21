@@ -37,3 +37,19 @@ Screens: goals, journal
 ### S-10 Zeit messen
 Screens: timer
 - [self] Arbeit und Pause wechseln nach Ablauf.
+
+## M4 Atelier und Laden
+### S-11 Den Fuchs im Blick behalten
+Screens: compact, mini-whip
+- [self] Im Kompaktmodus verschwinden die Fensterknöpfe. Ein Doppelklick bringt das Atelier zurück.
+- [self] Der Fuchs bleibt im Fenster und kehrt nach einem kurzen manuellen Besuch zurück.
+### S-12 Durch den Laden scrollen
+Screens: shop, outdoors, nature, travel, fantasy, hats, colors, machines
+- [self] Scrollen in beide Richtungen funktioniert für Orte und Outfits. Die Themen oben wechseln mit.
+- [self] Die Vorschau gibt kein Geld aus. Ein bereits gekaufter Ort lässt sich kostenlos erneut wählen.
+- [self] Nach allen 81 Paaren von Ladenbereichen bleiben Einkauf, Auftragswahl und Neustart möglich.
+### S-13 Eine Schreibpause unterbrechen
+Screens: debug, reminders, whip
+- [self] Ein Beispieltab ermöglicht den Test ohne Browserzugriff. Tippen bricht die Warnung ab.
+- [unit] Nur eine freigegebene YouTube-Seite kann nach erneuter Prüfung geschlossen werden.
+- [manual] Die Freigabe und das Schließen mit echten Browsern erfordern einen eigenen entbehrlichen Tab.

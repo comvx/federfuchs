@@ -1,6 +1,6 @@
 # Federfuchs
 
-Ein kleiner Fuchs begleitet das Schreiben auf dem Mac.
+Ein kleiner Fuchs begleitet das Schreiben auf macOS und Windows.
 
 ## Replaces
 Das manuelle Abhaken von Schreibzielen.
@@ -14,7 +14,7 @@ Das manuelle Abhaken von Schreibzielen.
 Spielstand mit geschätzten Wörtern, Projekten, Geld, Stimmung, Inventar, Post, Zielen, Zeit und Einstellungen.
 
 ## Shape
-Schwebendes, verschiebbares Mac-Fenster, offline, lokale Sicherung ohne Konto. Bundle com.federfuchs.desktop.
+Schwebendes, verschiebbares Fenster, offline, lokale Sicherung ohne Konto. Bundle com.federfuchs.desktop.
 
 ## System hooks
 Freiwillige Eingabeüberwachung. Nur Anschläge zählen, keine Inhalte erfassen.
@@ -23,7 +23,7 @@ Freiwillige Eingabeüberwachung. Nur Anschläge zählen, keine Inhalte erfassen.
 Vom Nutzer beschriebene Spielmechaniken eines Schreibbegleiters.
 
 ## Look
-Eigenständige Pixelillustration eines Fuchses am Schreibtisch, papierfarbene Oberfläche mit dunkelbrauner Schrift, grünem Akzent und goldenen Münzen. Name, Gestaltung und Balancing sind Entwurfsentscheidungen des Teams.
+Eigenständige Pixelillustration eines Fuchses am Schreibtisch, papierfarbene Oberfläche mit dunkelbrauner Schrift, orangefarbenem Akzent und goldenen Münzen. Name, Gestaltung und Balancing sind Entwurfsentscheidungen des Teams.
 
 ## Not in version one
 - Steam-Anbindung
