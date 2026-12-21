@@ -42,6 +42,20 @@ public enum ShopCategory: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    public var sections: [String] {
+        switch self {
+        case .places: ["Drinnen", "Draußen", "Natur", "Reisen", "Fantasie"]
+        case .outfits: ["Accessoires", "Neue Hüte"]
+        case .furs: ["Naturtöne", "Bunte Farben"]
+        case .machines: ["Modelle"]
+        }
+    }
+
+    public func items(in section: Int) -> ArraySlice<ShopItem> {
+        guard sections.indices.contains(section) else { return [] }
+        return items.dropFirst(section * 4).prefix(4)
+    }
+
     public var items: [ShopItem] {
         switch self {
         case .places: Game.places
@@ -112,6 +126,21 @@ extension Game {
         ShopItem("Weltraum", .places, index: 5, price: 300),
         ShopItem("Gipfelwiese", .places, index: 6, price: 85),
         ShopItem("Vulkanstrand", .places, index: 7, price: 220),
+
+        ShopItem("Glühwürmchenwald", .places, index: 8, price: 35),
+        ShopItem("Kirschblüten", .places, index: 9, price: 55),
+        ShopItem("Polarlicht", .places, index: 10, price: 90),
+        ShopItem("Seerosen", .places, index: 11, price: 45),
+
+        ShopItem("Nachtzug", .places, index: 12, price: 95),
+        ShopItem("Regencafé", .places, index: 13, price: 30),
+        ShopItem("Wüstenoase", .places, index: 14, price: 140),
+        ShopItem("Segelschiff", .places, index: 15, price: 195),
+
+        ShopItem("Kristallhöhle", .places, index: 16, price: 125),
+        ShopItem("Wolkenschloss", .places, index: 17, price: 270),
+        ShopItem("Korallenriff", .places, index: 18, price: 150),
+        ShopItem("Pilzdorf", .places, index: 19, price: 35),
     ]
 
     public static let outfits = [

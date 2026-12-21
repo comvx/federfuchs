@@ -1,4 +1,5 @@
 import SwiftUI
+import FederfuchsKit
 
 /// A 220 × 111 sprite canvas. Nearest-neighbour scaling keeps the artwork crisp
 /// in both the companion panel and the much smaller wardrobe thumbnails.
@@ -39,8 +40,8 @@ struct StudioScene: View {
 
     private static var backgrounds: [Int: Pixels] = [:]
 
-    private func frameImage(_ frame: Int) -> CGImage {
-        let location = (0...7).contains(place) ? place : 0
+    func frameImage(_ frame: Int) -> CGImage {
+        let location = Game.places.indices.contains(place) ? place : 0
         if Self.backgrounds[location] == nil {
             let scene = Pixels()
             scene.room(location)

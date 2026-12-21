@@ -78,7 +78,14 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
             Task { await SelfTest.run(desk, window: panel, file: file) }
         } else {
             desk.start()
-            if CommandLine.arguments.contains("--debug-mode") { desk.navigate(.debug) }
+            let arguments = CommandLine.arguments
+            if arguments.contains("--debug-mode") {
+                desk.navigate(.debug)
+            } else if let flag = arguments.firstIndex(of: "--preview-place"), flag + 1 < arguments.count,
+                      let index = Int(arguments[flag + 1]), Game.places.indices.contains(index) {
+                desk.navigate(.shop)
+                desk.preview(Game.places[index])
+            }
         }
     }
 

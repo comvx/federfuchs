@@ -106,7 +106,7 @@ final class Desk {
         typing = false
         switch scenario {
         case .shop:
-            openStore(.places, secondShelf: true)
+            openStore(.places, shelf: 1)
             navigate(.shop)
         case .timer:
             now = .now
@@ -155,11 +155,19 @@ final class Desk {
     var compact = false
     @ObservationIgnored var resize: ((Bool) -> Void)?
     private(set) var category: ShopCategory = .places
-    var secondShelf = false
+    private(set) var shelf = 0
+    private(set) var previewItem: ShopItem?
 
-    func openStore(_ category: ShopCategory, secondShelf: Bool = false) {
+    func preview(_ item: ShopItem) {
+        openStore(item.category, shelf: item.index / 4)
+        previewItem = item
+    }
+    func closePreview() { previewItem = nil }
+
+    func openStore(_ category: ShopCategory, shelf: Int = 0) {
+        previewItem = nil
         self.category = category
-        self.secondShelf = secondShelf && category.items.count > 4
+        self.shelf = category.sections.indices.contains(shelf) ? shelf : 0
     }
 
     var openLetter: Int?
@@ -228,6 +236,7 @@ final class Desk {
     func navigate(_ destination: Page) {
         if compact { toggleSize() }
         if destination != .home { reminder.reset() }
+        previewItem = nil
         page = destination
         openLetter = nil
         notice = nil

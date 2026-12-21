@@ -9,7 +9,7 @@ enum Snapshot {
             NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
             for name in ["home", "compact", "writing", "sleep", "projects", "skills", "shop", "outfits", "outdoors", "hats", "furs", "colors", "machines", "mail", "letter",
                          "reward", "settings", "timer", "goals", "minimal", "journal", "reminders", "whip", "mini-whip", "choose", "empty-mail", "empty-journal", "permission", "debug", "testgame",
-                         "beach", "space", "summit", "volcano"] {
+                         "beach", "space", "summit", "volcano", "nature", "travel", "fantasy", "preview", "preview-gift", "preview-equipped", "preview-machine"] + (8..<Game.places.count).map({ "place-\($0)" }) {
                 if let only, !only.contains(name) { continue }
                 if desk.testingGame { desk.endTestGame() }
                 desk.reminder.reset()
@@ -17,14 +17,30 @@ enum Snapshot {
                 desk.sleeping = name == "sleep"
                 desk.typing = name == "writing"
                 let stores: [String: ShopCategory] = [
-                    "shop": .places, "outdoors": .places, "outfits": .outfits, "hats": .outfits,
+                    "shop": .places, "outdoors": .places, "nature": .places, "travel": .places, "fantasy": .places,
+                    "outfits": .outfits, "hats": .outfits,
                     "furs": .furs, "colors": .furs, "machines": .machines
                 ]
                 if let category = stores[name] {
-                    desk.openStore(category, secondShelf: ["outdoors", "hats", "colors"].contains(name))
+                    let pages = ["outdoors": 1, "nature": 2, "travel": 3, "fantasy": 4, "hats": 1, "colors": 1]
+                    desk.openStore(category, shelf: pages[name] ?? 0)
                     desk.navigate(.shop)
                 } else {
                     desk.navigate(Page.allCases.first { String(describing: $0) == name } ?? .home)
+                }
+                if name.hasPrefix("place-"), let index = Int(name.dropFirst(6)) {
+                    desk.game = TestScenario.shop.game
+                    desk.game.select(Game.places[index])
+                }
+                if name.hasPrefix("preview") {
+                    desk.navigate(.shop)
+                    let item: ShopItem = switch name {
+                    case "preview-gift": Game.places[3]
+                    case "preview-equipped": Game.places[0]
+                    case "preview-machine": Game.machines[3]
+                    default: Game.places[10]
+                    }
+                    desk.preview(item)
                 }
                 if name == "compact" || name == "mini-whip" { desk.toggleSize() }
                 switch name {

@@ -22,10 +22,13 @@ private extension Game {
 
 @Test func shopIdentifiersAreUniqueAcrossTabs() {
     #expect(Set(catalog.map(\.id)).count == catalog.count)
-    #expect(ShopCategory.allCases.map { $0.items.count } == [8, 8, 6, 4])
+    #expect(ShopCategory.allCases.map { $0.items.count } == [20, 8, 6, 4])
     #expect(catalog.filter { $0.price == nil }.count == 2)
     for category in ShopCategory.allCases {
         let items = category.items
+        #expect(category.sections.indices.flatMap { category.items(in: $0) } == items)
+        #expect(category.sections.indices.allSatisfy { (1...4).contains(category.items(in: $0).count) })
+        #expect(category.items(in: -1).isEmpty && category.items(in: Int.max).isEmpty)
         #expect(items.map(\.index) == Array(items.indices))
         #expect(items.allSatisfy { $0.category == category })
         #expect(items.allSatisfy { ($0.detail != nil) == (category == .machines) })

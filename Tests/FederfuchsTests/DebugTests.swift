@@ -21,7 +21,7 @@ func scenariosNeverOverwriteThePlayersSave(_ scenario: TestScenario) throws {
     switch scenario {
     case .shop:
         #expect(desk.game.coins == 5000)
-        #expect(desk.secondShelf && desk.page == .shop && desk.category == .places)
+        #expect(desk.shelf == 1 && desk.page == .shop && desk.category == .places)
         for item in [Game.outfits[4], Game.places[7], Game.machines[3], Game.furs[5]] {
             #expect(desk.game.select(item) == true)
             #expect(desk.game.equipped(item))

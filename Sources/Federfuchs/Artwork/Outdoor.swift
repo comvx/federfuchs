@@ -5,6 +5,9 @@ extension Pixels {
         case 5: orbit()
         case 6: summit()
         case 7: caldera()
+        case 8...11: wildLocation(place)
+        case 12...15: journeyLocation(place)
+        case 16...19: fantasyLocation(place)
         default: room(0)
         }
     }
@@ -15,6 +18,9 @@ extension Pixels {
         case 5: orbitMotion(frame)
         case 6: summitMotion(frame)
         case 7: calderaMotion(frame)
+        case 8...11: wildAmbient(place, frame)
+        case 12...15: journeyAmbient(place, frame)
+        case 16...19: fantasyAmbient(place, frame)
         default: break
         }
     }

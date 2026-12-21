@@ -37,7 +37,7 @@ enum SelfTest {
                     NSApp.postEvent(event, atStart: false)
                 }
             }
-            try? await Task.sleep(for: .milliseconds(120))
+            try? await Task.sleep(for: .milliseconds(190))
         }
         func waitUntil(_ label: String, _ ready: () -> Bool) async {
             let end = ContinuousClock.now + .seconds(5)
@@ -76,18 +76,63 @@ enum SelfTest {
             check(desk.page == .debug, "settings opens Debug")
             await click(76, 388)
             check(desk.testingGame && desk.page == .shop && desk.game.coins == 5_000, "start test shop")
-            for (x, y, place) in [(110, 269, 4), (312, 269, 5), (110, 421, 6), (312, 421, 7)] {
+            await click(110, 206)
+            check(desk.previewItem == Game.places[4], "open full-size Palmenstrand preview")
+            await click(40, 353)
+            check(desk.previewItem == Game.places[3] && !desk.game.owns(Game.places[3]), "view letter-only prize")
+            await click(400, 353)
+            check(desk.previewItem == Game.places[4] && desk.game.coins == 5_000, "preview never spends coins")
+            await click(58, 66)
+            check(desk.previewItem == nil && desk.shelf == 1, "preview returns to the right theme")
+            for (x, y, place) in [(110, 293, 4), (312, 293, 5), (110, 441, 6), (312, 441, 7)] {
                 await click(CGFloat(x), CGFloat(y))
                 check(desk.game.place == place, "buy " + Game.places[place].title)
             }
+            for shelf in 2...4 {
+                await click(CGFloat(60 + 80 * shelf), 148)
+                check(desk.shelf == shelf, "select " + ShopCategory.places.sections[shelf])
+                for card in 0..<4 {
+                    let item = Game.places[shelf * 4 + card]
+                    let before = desk.game.coins
+                    await click(card % 2 == 0 ? 110 : 312, card < 2 ? 296 : 445)
+                    check(desk.game.equipped(item) && desk.game.coins == before - (item.price ?? 0), "buy " + item.title)
+                }
+            }
+            // Exercise every old/new section pair, including leaving the
+            // five-location picker for a one-section shop on the next frame.
+            let stores = ShopCategory.allCases.flatMap { store in
+                store.sections.indices.map { (store, $0) }
+            }
+            let budget = desk.game.coins
+            await click(312, 354)
+            check(desk.previewItem == Game.places.last, "view Pilzdorf in the large preview")
+            await click(400, 353)
+            check(desk.previewItem == Game.places.first, "wrap from final place to first")
+            await click(40, 353)
+            check(desk.previewItem == Game.places.last, "wrap from first place to final")
+            await click(58, 66)
+            for from in stores {
+                for to in stores {
+                    for (category, shelf) in [from, to] {
+                        desk.openStore(category, shelf: shelf)
+                        try? await Task.sleep(for: .milliseconds(22))
+                        window.displayIfNeeded()
+                    }
+                }
+            }
+            check(desk.game.coins == budget && desk.page == .shop, "all \(stores.count * stores.count) shop transitions")
+            await click(70, 108)
+            await click(140, 148)
+            await click(312, 445)
+            check(desk.game.place == 7 && desk.game.coins == budget, "return to an owned location at no cost")
             await click(165, 108)
             await click(300, 65)
-            check(desk.category == .outfits && desk.secondShelf, "open new hat shelf")
+            check(desk.category == .outfits && desk.shelf == 1, "open new hat shelf")
             await click(110, 269)
             check(desk.game.outfit == 4, "equip crown")
             await click(265, 108)
             await click(300, 65)
-            check(desk.category == .furs && desk.secondShelf, "open second fur shelf")
+            check(desk.category == .furs && desk.shelf == 1, "open second fur shelf")
             await click(312, 269)
             check(desk.game.fur == 5, "equip ice blue")
             await click(370, 108)
@@ -297,7 +342,7 @@ enum SelfTest {
         await click(220, 420)
         check(desk.game.coins == 36 && desk.page == .projects && desk.game.active == nil, "claim and choose mission")
         await click(300, 500)
-        await click(312, 269)
+        await click(312, 293)
         check(desk.game.coins == 36 && desk.game.place == 0, "unaffordable purchase blocked")
         await closeAboutWindow()
         await click(165, 108)
@@ -327,7 +372,7 @@ enum SelfTest {
         check(desk.unread == 0 && desk.game.owns(Game.places[3]), "read letter and unlock gift")
         await click(100, 284)
         check(desk.page == .shop && desk.category == .places, "show gift in shop")
-        await click(312, 421)
+        await click(312, 441)
         check(desk.game.place == 3, "equip gift")
         await click(220, 500)
         await click(370, 380)
