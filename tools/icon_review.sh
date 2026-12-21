@@ -8,9 +8,15 @@ here=${0:A:h}
 repo=${here:h}
 out=${1:-/tmp/Federfuchs-icon.png}
 ictool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
-[[ -x "$ictool" ]] || { echo "ictool not found. Install Xcode 26 or later."; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+if [[ ! -x "$ictool" ]]; then
+  iconutil -c iconset "$repo/Resources/AppIcon.icns" -o "$work/AppIcon.iconset"
+  swift "$here/icon_sheet.swift" "$out" "$work/AppIcon.iconset"/icon_{512x512,128x128,32x32@2x,32x32,16x16}.png
+  echo "wrote $out"
+  exit 0
+fi
 
 render() { # rendition size file
   "$ictool" "$repo/Icon/AppIcon.icon" --export-image --output-file "$work/$3" \

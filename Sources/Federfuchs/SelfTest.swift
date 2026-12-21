@@ -1,63 +1,96 @@
 import AppKit
-import SwiftData
 import FederfuchsKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
-/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
-///   APP_STORE=/tmp/Federfuchs-self.store ~/Applications/Federfuchs.app/Contents/MacOS/Federfuchs --selftest
-/// (tools/selftest.sh does this.) Add a check for every story with logic.
-@MainActor
 enum SelfTest {
-    static var requested: Bool { CommandLine.arguments.contains("--selftest") }
-    /// Read by AppDelegate.applicationWillTerminate.
-    static var exitCode: Int32 = 0
-    private static var failures = 0
-    private static var count = 0
-
-    static func runIfRequested(model: AppModel) {
-        guard requested else { return }
-        // Print each line at once, so a crash keeps the lines before it.
-        setvbuf(stdout, nil, _IOLBF, 0)
-        guard Store.isOverridden else {
-            print("SELFTEST refused: set APP_STORE to a file in /tmp")
-            finish(code: 1)
-            return
+    static func run(_ desk: Desk, window: NSWindow, file: URL) async {
+        func check(_ condition: Bool, _ name: String) {
+            if !condition { print("FAIL \(name)"); exit(1) }
+            print("PASS \(name)")
         }
-        Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
-
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
-
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
+        desk.start()
+        try? await Task.sleep(for: .milliseconds(350))
+        check(window.isVisible && window.canBecomeKey, "window accepts input")
+        func click(_ x: CGFloat, _ y: CGFloat) async {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: window.frame.height - y),
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                    NSApp.postEvent(event, atStart: false)
+                }
             }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
-
-            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
-            finish(code: failures == 0 ? 0 : 1)
+            try? await Task.sleep(for: .milliseconds(200))
         }
-    }
-
-    private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
-        count += 1
-        if !ok { failures += 1 }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
-    }
-
-    /// Quits through NSApp.terminate, never exit(), and closes sheets first:
-    /// an open sheet refuses terminate, and the run would wait forever.
-    static func finish(code: Int32) {
-        exitCode = code
-        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+        do {
+            await click(220, 500)
+            check(desk.page == .skills, "click skills")
+            await click(414, 20)
+            check(desk.page == .settings, "click settings")
+            await click(48, 500)
+            check(desk.page == .home, "click home")
+            await click(350, 20)
+            check(desk.compact && window.frame.size == Ink.miniSize, "compact layout")
+            await click(294, 20)
+            check(!desk.compact && window.frame.size == Ink.panelSize, "restore layout")
+            await click(220, 284)
+            check(desk.game.mood == 100, "click care")
+            await click(345, 443)
+            check(desk.page == .settings, "click permission explainer")
+            await click(160, 108)
+            check(desk.game.minimalist && desk.page == .goals, "click free writing")
+            await click(75, 194)
+            check(desk.game.active?.words == 500 && desk.page == .home, "start goal from form")
+            desk.game.abandon()
+            desk.changeMode(false)
+            try? await Task.sleep(for: .milliseconds(200))
+            await click(300, 500)
+            check(desk.page == .shop, "click shop")
+            await click(110, 108)
+            check(desk.outfits, "click outfits")
+            await click(48, 500)
+            await click(364, 284)
+            check(desk.page == .timer, "click timer")
+            await click(48, 500)
+        }
+        func key() {
+            if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                           timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                           characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0) {
+                NSApp.sendEvent(event)
+            }
+        }
+        for _ in 0..<5 { key() }
+        check(desk.game.words == 1 && desk.typing, "local typing")
+        desk.save.paused = true
+        for _ in 0..<5 { key() }
+        check(desk.game.words == 1, "pause")
+        desk.save.paused = false
+        desk.sample(150)
+        desk.sample(155)
+        desk.sample(0)
+        check(desk.game.words == 2, "aggregate delta and reset")
+        desk.changeMode(true)
+        key()
+        check(desk.page == .goals && desk.game.words == 0, "mode switch")
+        desk.game.startGoal(title: "Anfang", words: 1)
+        desk.navigate(.home)
+        desk.count(8)
+        check(desk.game.journal.count == 1, "goal complete")
+        desk.flush()
+        let second = Desk(file: file)
+        check(second.game == desk.game, "disk round trip")
+        second.changeMode(false)
+        check(second.game.words == 2, "preserved campaign")
+        var timer = FocusClock()
+        let date = Date()
+        timer.toggle(at: date)
+        timer.toggle(at: date + 60)
+        check(timer.paused == 1440, "pause timer")
+        timer.toggle(at: date + 120)
+        check(timer.advance(at: date + 1560) && timer.onBreak && timer.running, "start break")
+        check(timer.advance(at: date + 1860) && !timer.onBreak && !timer.running, "end break")
+        desk.toggleTimer()
+        try? await Task.sleep(for: .seconds(1))
+        check(desk.save.clock.running && !desk.typing, "timer and idle callbacks")
         NSApp.terminate(nil)
     }
 }

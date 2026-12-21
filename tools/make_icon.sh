@@ -11,6 +11,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$repo/Resources"
 
+if ! xcrun --find actool >/dev/null 2>&1; then
+  mkdir "$work/AppIcon.iconset"
+  swift "$repo/Icon/FlatIcon.swift" "$icon" "$work/AppIcon.iconset"
+  iconutil -c icns "$work/AppIcon.iconset" -o "$repo/Resources/AppIcon.icns"
+  echo "wrote Resources/AppIcon.icns using iconutil"
+  exit 0
+fi
+
 # actool fails on a missing layer image, so it doubles as the validator.
 # The .icon must be named AppIcon.icon to match --app-icon, or actool
 # writes nothing and still exits 0. Check the output to catch that.

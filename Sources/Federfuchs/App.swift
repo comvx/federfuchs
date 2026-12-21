@@ -1,86 +1,160 @@
-import AppKit
-import SwiftData
 import SwiftUI
-
-// Federfuchs
-//   Federfuchs                      the app
-//   APP_STORE=<file> Federfuchs     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> Federfuchs   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 Federfuchs           fill an empty /tmp store with sample items (tools/snap.sh)
-//   Federfuchs --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> Federfuchs      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 Federfuchs           draw the 8 pt grid and the layout probes over the window
+import FederfuchsKit
 
 @main
-struct FederfuchsApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
-
-    var body: some Scene {
-        Window("Federfuchs", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
-                .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
-        }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
-            }
-        }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .themed()
-        }
-        .windowResizability(.contentSize)
+struct FederfuchsApp {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = Companion()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class Companion: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private var panel: NSPanel!
+    private var desk: Desk!
+    private let env = ProcessInfo.processInfo.environment
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        NSApp.setActivationPolicy(.regular)
+        let testing = CommandLine.arguments.contains("--selftest") || env["APP_SNAPSHOT"] != nil
+        let override = env["APP_STORE"].map { URL(fileURLWithPath: $0) }
+        if testing && override?.deletingLastPathComponent().resolvingSymlinksInPath().path.hasPrefix(URL(fileURLWithPath: "/tmp").resolvingSymlinksInPath().path + "/") != true {
+            print("Set APP_STORE to a temporary file in /tmp.")
+            exit(1)
+        }
+        let file = override ?? URL.applicationSupportDirectory.appending(path: "Federfuchs/Spielstand.json")
+        desk = Desk(file: file)
+        let frame = NSRect(origin: .zero, size: Ink.panelSize)
+        panel = DeskPanel(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+                        backing: .buffered, defer: false)
+        panel.title = "Federfuchs"
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.isMovableByWindowBackground = true
+        panel.isRestorable = false
+        panel.isFloatingPanel = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.level = desk.save.pinned ? .floating : .normal
+        desk.pinWindow = { [weak self] pin in self?.panel.level = pin ? .floating : .normal }
+        desk.resize = { [weak self] compact in
+            guard let panel = self?.panel else { return }
+            let old = panel.frame
+            let size = compact ? Ink.miniSize : Ink.panelSize
+            let rect = NSRect(x: old.maxX - size.width, y: old.maxY - size.height,
+                              width: size.width, height: size.height)
+            var origin = rect.origin
+            if let visible = panel.screen?.visibleFrame {
+                origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
+                origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
+            }
+            panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        }
+        let view = NSHostingView(rootView: ContentView(desk: desk))
+        view.sizingOptions = []
+        view.frame = frame
+        panel.contentView = view
+        panel.setContentSize(Ink.panelSize)
+        panel.center()
+        if !testing {
+            panel.setFrameAutosaveName("Federfuchs")
+            panel.setContentSize(Ink.panelSize)
+        }
+        buildMenus()
         NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+        if let directory = env["APP_SNAPSHOT"] {
+            Task { await Snapshot.run(desk, panel: panel, directory: directory) }
+        } else if testing {
+            Task { await SelfTest.run(desk, window: panel, file: file) }
+        } else {
+            desk.start()
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        desk?.resetSample()
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        desk?.resetSample()
+        desk?.tick()
+        desk?.flush()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationWillTerminate(_ notification: Notification) { desk?.stop() }
 
-    /// The self-test's result becomes the exit code, after a normal quit.
-    func applicationWillTerminate(_ notification: Notification) {
-        if SelfTest.requested { exit(SelfTest.exitCode) }
+    private func buildMenus() {
+        let bar = NSMenu()
+        func menu(_ title: String) -> NSMenu {
+            let sub = NSMenu(title: title)
+            let item = bar.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            item.submenu = sub
+            return sub
+        }
+        let app = menu("Federfuchs")
+        app.addItem(withTitle: "Über Federfuchs", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Einstellungen …", action: #selector(settings), keyEquivalent: ",").target = self
+        app.addItem(.separator())
+        app.addItem(withTitle: "Federfuchs ausblenden", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Federfuchs beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = menu("Bearbeiten")
+        for (title, selector, shortcut) in [
+            ("Widerrufen", "undo:", "z"), ("Ausschneiden", "cut:", "x"), ("Kopieren", "copy:", "c"),
+            ("Einsetzen", "paste:", "v"), ("Alles auswählen", "selectAll:", "a")
+        ] {
+            edit.addItem(withTitle: title, action: NSSelectorFromString(selector), keyEquivalent: shortcut)
+        }
+        let view = menu("Ansicht")
+        for index in 0..<5 {
+            let item = view.addItem(withTitle: "Seite \(index + 1)", action: #selector(go(_:)), keyEquivalent: "\(index + 1)")
+            item.target = self
+            item.tag = index
+        }
+        view.addItem(.separator())
+        view.addItem(withTitle: "Kompaktansicht", action: #selector(toggleSize), keyEquivalent: "k").target = self
+        view.addItem(withTitle: "Timer", action: #selector(timer), keyEquivalent: "t").target = self
+        view.addItem(withTitle: "Zählung pausieren", action: #selector(pauseCounting), keyEquivalent: "p").target = self
+        let window = menu("Fenster")
+        window.addItem(withTitle: "Minimieren", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: "Schließen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.mainMenu = bar
     }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(go(_:)) {
+            let valid = desk.pages.indices.contains(item.tag)
+            item.isHidden = !valid
+            if valid {
+                item.title = desk.pages[item.tag].title
+                item.state = desk.page == desk.pages[item.tag] ? .on : .off
+            }
+            return valid
+        }
+        if item.action == #selector(toggleSize) {
+            item.state = desk.compact ? .on : .off
+        }
+        if item.action == #selector(pauseCounting) {
+            item.title = desk.save.paused ? "Weiterzählen" : "Zählung pausieren"
+        }
+        return true
+    }
+
+    @objc private func go(_ item: NSMenuItem) {
+        if desk.pages.indices.contains(item.tag) { desk.navigate(desk.pages[item.tag]) }
+    }
+    @objc private func toggleSize() { desk.toggleSize() }
+    @objc private func settings() { desk.navigate(.settings) }
+    @objc private func timer() { desk.navigate(.timer) }
+    @objc private func pauseCounting() { desk.save.paused.toggle() }
 }
 
-/// Where the data lives: ~/Library/Application Support/Federfuchs/Federfuchs.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
-
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
-        }
-        let dir = URL.applicationSupportDirectory.appending(path: "Federfuchs", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "Federfuchs.store")
-    }
-
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
-        }
-    }
+final class DeskPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 }

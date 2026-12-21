@@ -43,17 +43,17 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
 sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
-# The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
-if [[ -d "$here/Icon/AppIcon.icon" ]]; then
-  car="$here/Resources/Assets.car"
-  if [[ ! -f "$car" || -n "$(find "$here/Icon/AppIcon.icon" -newer "$car" | head -1)" ]]; then
-    "$here/tools/make_icon.sh"
-  fi
-  cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
+if [[ ! -f "$here/Resources/AppIcon.icns" || -n "$(find "$here/Icon" -newer "$here/Resources/AppIcon.icns" -print -quit)" ]]; then
+  "$here/tools/make_icon.sh"
+fi
+cp -X "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
+if [[ -f "$here/Resources/Assets.car" ]]; then
+  cp -X "$here/Resources/Assets.car" "$app/Contents/Resources/"
 fi
 xattr -cr "$app"
-codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
-echo "installed $app (signed: ${identity})"
+codesign --force --sign "$identity" "$app"
+codesign --verify --strict "$app"
+echo "installed $app"
 
 if [[ " $* " == *" --open "* ]]; then
   osascript -e "quit app \"$name\"" 2>/dev/null || true
