@@ -4,6 +4,10 @@ Federfuchs ist ein kleiner Schreibbegleiter für Windows x64. Der Fuchs tippt mi
 
 ## Starten
 
+Das [Windows-Setup](https://github.com/comvx/federfuchs/raw/refs/heads/main/Downloads/Federfuchs-Windows-x64.exe) installiert die App für dein Konto und legt im Startmenü eine Verknüpfung an. Du brauchst kein separat installiertes .NET SDK zum Spielen. Die optionale Erweiterung liegt im Unterordner `BrowserExtension` von `%LOCALAPPDATA%\Programs\Federfuchs`.
+
+Wenn du mit der portablen ZIP-Datei aus dem Quellcode arbeitest, gehe so vor.
+
 1. Entpacke die **gesamte** Datei `Federfuchs-win-x64.zip` in einen dauerhaften Ordner, auf den dein Benutzerkonto zugreifen kann.
 2. Öffne `Federfuchs-win-x64\Federfuchs.exe`. Die DLLs, Ressourcen und der Ordner `Assets` gehören zur App. Verschiebe sie nur gemeinsam. Das Paket enthält die .NET-Laufzeit und die Windows-App-SDK-Komponenten.
 3. Der erste Auftrag ist bereits aktiv. Wenn du in einem anderen Programm schreibst, aktiviere in den Einstellungen **Systemweit zählen**. Anfangs ergeben fünf Anschläge ein geschätztes Wort. Bei einer Belohnung holst du den Lohn ab und wählst den nächsten Auftrag.
@@ -12,8 +16,10 @@ Federfuchs ist ein kleiner Schreibbegleiter für Windows x64. Der Fuchs tippt mi
 | Tastenkürzel | Funktion |
 | --- | --- |
 | Strg + 1 bis Strg + 5 | Menüseite auswählen |
-| Strg + K | Kompaktansicht umschalten |
-| Strg + D | Desktop-Modus umschalten |
+| Strg + K | Kompaktansicht umschalten, auch per Doppelklick zurück |
+| Strg + P | Zählung pausieren oder fortsetzen |
+| Strg + T | Timer aufrufen |
+| Strg + D | Für drei Sekunden auf den Desktop springen |
 | Strg + Umschalt + D | Debug-Ansicht öffnen |
 
 ## Spielstand und Eingaben
@@ -27,7 +33,7 @@ Das systemweite Zählen ist freiwillig. Windows liefert dafür Tastaturereigniss
 Für normales Schreiben brauchst du keine Erweiterung. Wenn du **YouTube schließen** nutzen möchtest, lies zuerst die [Anleitung der Browsererweiterung](BrowserExtension/README.md). Die Erweiterung kann offene YouTube-Tabs im verbundenen Profil schließen. **Ungespeicherte Inhalte auf diesen Seiten können verloren gehen.**
 
 1. Lade die entpackte Erweiterung aus `BrowserExtension\addon` in Chrome oder Edge. Kopiere die vom Browser angezeigte Erweiterungs-ID.
-2. Öffne PowerShell im entpackten Programmordner. Ersetze die Beispiel-ID und führe den passenden Registrierungsbefehl unter deinem normalen Windows-Konto aus. Für Edge verwendest du `-EdgeId` anstelle von `-ChromeId`.
+2. Öffne PowerShell im Programmordner. Ersetze die Beispiel-ID und führe den passenden Registrierungsbefehl unter deinem normalen Windows-Konto aus. Für Edge verwendest du `-EdgeId` anstelle von `-ChromeId`.
 
 ```powershell
 .\BrowserExtension\Register.ps1 -HostPath '.\BrowserExtension\Host\Federfuchs.BrowserHost.exe' -ChromeId 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'

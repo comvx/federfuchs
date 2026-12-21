@@ -123,19 +123,21 @@ private enum ExportArt {
                 p.coat = FoxCoat.at(fur)
                 return p
             }
-            for (name,count) in [("paws",8),("grip",strike)] {
+            for (name,count) in [("paws",8),("grip",strike),("miniGrip",strike)] {
                 pack.clip("\(name).\(fur)",count) { frame in
                     let layer = canvas()
-                    layer.paws(name == "paws",frame,reminding:name == "grip")
+                    layer.compactStrike = name == "miniGrip"
+                    layer.paws(name == "paws",frame,reminding:name != "paws")
                     return layer.buffer
                 }
             }
             for outfit in 0..<8 {
                 let id = "\(outfit).\(fur)"
-                for (name,count) in [("idle",32),("sleep",36),("type",168),("whip",strike)] {
+                for (name,count) in [("idle",32),("sleep",36),("type",168),("whip",strike),("miniWhip",strike)] {
                     pack.clip("\(name).\(id)",count) { frame in
                         let layer = canvas()
-                        if name == "whip" {
+                        if name == "whip" || name == "miniWhip" {
+                            layer.compactStrike = name == "miniWhip"
                             layer.reminderFox(outfit,frame)
                         } else {
                             layer.fox(outfit,name == "sleep",name == "type",frame)

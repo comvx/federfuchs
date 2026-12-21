@@ -11,7 +11,7 @@
 
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
-      <!-- Sharp on every display, and AppWindow sizes are physical pixels (UI/WindowBehavior.cs scales them). -->
+      <!-- Sharp on every display, and AppWindow sizes are physical pixels (MainWindow scales them). -->
       <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
     </windowsSettings>
   </application>

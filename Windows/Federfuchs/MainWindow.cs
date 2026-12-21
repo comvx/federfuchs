@@ -60,6 +60,7 @@ internal sealed partial class MainWindow : Window
         }
         bridge.SetEnabled(state.Reminders.CloseYouTube && state.Reminders.Enabled);
         visit = new((pose, frame) => StudioArt.Desktop(Game.Outfit, Game.Fur, pose, frame));
+        root.IsTabStop = true;
         Content = root;
         root.PreviewKeyDown += KeyPressed;
         root.ActualThemeChanged += (_, _) => { if (loaded && !closed) Refresh(); };
@@ -241,6 +242,7 @@ internal sealed partial class MainWindow : Window
         };
         if (!compact) Grid.SetRow(toast, 1);
         root.Children.Add(toast);
+        if (route == Route.Home) root.Focus(FocusState.Programmatic);
         DisplayNotice();
         UpdateStatus();
         DrawScene(true);
@@ -249,7 +251,7 @@ internal sealed partial class MainWindow : Window
     private UIElement Header()
     {
         var controls = Row(3);
-        controls.Children.Add(Glyph("\uE7C9", "Kurz auf den Desktop · Strg+D", () => StartVisit(VisitKind.Paw), outside));
+        controls.Children.Add(Glyph("🐾", "Kurz auf den Desktop · Strg+D", () => StartVisit(VisitKind.Paw), outside));
         controls.Children.Add(Glyph("\uE73F", "Kompaktansicht · Strg+K", ToggleCompact));
         controls.Children.Add(Glyph("\uE718", "Immer im Vordergrund", () =>
         {

@@ -25,7 +25,7 @@ internal static class StudioArt
             _ => 1
         }));
 
-    public static byte[] Scene(int place, int outfit, int fur, int machine, string pose, int frame, int ambient)
+    public static byte[] Scene(int place, int outfit, int fur, int machine, string pose, int frame, int ambient, bool compact = false)
     {
         var output = new byte[Width * Height * 4];
         var pixels = MemoryMarshal.Cast<byte, uint>(output.AsSpan());
@@ -39,9 +39,10 @@ internal static class StudioArt
 
         Paint(pixels, $"room.{place}", 0);
         Paint(pixels, $"light.{place}", Math.Max(0, ambient));
-        if (pose != "away") Paint(pixels, $"{pose}.{outfit}.{fur}", frame);
+        var actor = compact && pose == "whip" ? "miniWhip" : pose;
+        if (pose != "away") Paint(pixels, $"{actor}.{outfit}.{fur}", frame);
         Paint(pixels, $"keys.{machine}", pose == "type" ? frame : 0);
-        if (pose == "whip") Paint(pixels, $"grip.{fur}", frame);
+        if (pose == "whip") Paint(pixels, compact ? $"miniGrip.{fur}" : $"grip.{fur}", frame);
         else if (pose != "away") Paint(pixels, $"paws.{fur}", pose == "type" ? frame : 0);
         return output;
     }

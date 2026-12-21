@@ -52,7 +52,7 @@ internal sealed partial class MainWindow
     private Button Glyph(string glyph, string hint, Action tap, bool active = false)
     {
         var button = Btn(glyph, tap);
-        button.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+        button.FontFamily = new FontFamily(glyph == "🐾" ? "Segoe UI Emoji" : "Segoe Fluent Icons, Segoe MDL2 Assets");
         button.FontSize = 16;
         button.Width = 34;
         button.Padding = new(0);
@@ -110,7 +110,7 @@ internal sealed partial class MainWindow
         StudioArt.Scene(item?.Category == ShopCategory.Places ? item.Index : Game.Place,
             item?.Category == ShopCategory.Outfits ? item.Index : Game.Outfit,
             item?.Category == ShopCategory.Furs ? item.Index : Game.Fur,
-            item?.Category == ShopCategory.Machines ? item.Index : Game.Machine, pose, frame, ambient);
+            item?.Category == ShopCategory.Machines ? item.Index : Game.Machine, pose, frame, ambient, compact);
 
     private static void CopyBitmap(WriteableBitmap bitmap, byte[] data)
     {

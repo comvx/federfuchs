@@ -19,6 +19,7 @@ public sealed class WritingReminder
     private DateTimeOffset? lastInput;
     private DateTimeOffset? warningBegan;
     private DateTimeOffset? lastUpdate;
+    private bool completed;
 
     public ReminderStage Stage { get; private set; }
     public int Seconds { get; private set; }
@@ -27,6 +28,7 @@ public sealed class WritingReminder
     public void Reset()
     {
         lastInput = warningBegan = lastUpdate = null;
+        completed = false;
         Stage = ReminderStage.Quiet;
         Seconds = 0;
     }
@@ -54,7 +56,9 @@ public sealed class WritingReminder
             Seconds = 0;
             return;
         }
-        if (Stage == ReminderStage.Quiet) warningBegan = now;
+        // Connecting while the fox is waving must give a full warning.
+        // A finished action stays disarmed until the next counted key.
+        if (!completed && Stage is ReminderStage.Quiet or ReminderStage.Waving) warningBegan = now;
         if (warningBegan is not DateTimeOffset began) return;
         Seconds = Math.Max(0, WarningSeconds - (int)(now - began).TotalSeconds);
         Stage = Seconds == 0 ? ReminderStage.Closing : ReminderStage.Warning;
@@ -71,7 +75,9 @@ public sealed class WritingReminder
 
     public void Finished()
     {
-        if (Stage == ReminderStage.Closing) Stage = ReminderStage.Waving;
+        if (Stage != ReminderStage.Closing) return;
+        completed = true;
+        Stage = ReminderStage.Waving;
     }
 }
 

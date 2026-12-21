@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Federfuchs.Core/Federfuchs.Core.csproj" />
+    <Compile Include="../Federfuchs/StudioArt.cs" Link="StudioArt.cs" />
+    <Content Include="../Federfuchs/Assets/Art/Studio.ffart" Link="Assets/Art/Studio.ffart" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

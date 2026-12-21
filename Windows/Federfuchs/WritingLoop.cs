@@ -138,8 +138,9 @@ internal sealed partial class MainWindow
             outside = true;
             DrawScene(true);
             await visit.ApproachAsync(hwnd, target, token);
-            if (counter.TakeCount() > 0 || !SessionAvailable() || IsIconic(hwnd) || !AppWindow.IsVisible)
-                source.Cancel();
+            int pending = counter.TakeCount();
+            if (pending > 0) Count(pending);
+            if (!SessionAvailable() || IsIconic(hwnd) || !AppWindow.IsVisible) source.Cancel();
             token.ThrowIfCancellationRequested();
         }
         async Task Return()

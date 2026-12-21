@@ -9,7 +9,7 @@ Die Erweiterung ist optional. Sie verbindet genau das Browserprofil, in dem du a
 3. Öffne eine normale PowerShell ohne Administratorrechte im Ordner `BrowserExtension`. Ersetze den Beispielpfad und die Beispiel-ID durch deine Werte. Mit `-WhatIf` kannst du die geplanten Änderungen vorher ansehen.
 
 ```powershell
-.\Register.ps1 -HostPath 'C:\Apps\Federfuchs\BrowserHost\Federfuchs.BrowserHost.exe' -ChromeId 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+.\Register.ps1 -HostPath '.\Host\Federfuchs.BrowserHost.exe' -ChromeId 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 ```
 
 Für Edge verwende `-EdgeId` mit der ID aus Edge. Du kannst beide Parameter zusammen angeben und mehrere IDs desselben Browsers durch Kommas trennen. Jeder Aufruf ersetzt die erlaubten IDs des angegebenen Browsers. Wiederhole die Registrierung, wenn sich ein Pfad oder eine ID ändert.

@@ -12,7 +12,7 @@ internal static class Program
     {
         Action[] tests = [CatalogLayout, Campaign, AllUpgradesAndProjects, MoodAndPay, FreeWriting, ModeChanges,
             EveryPurchase, AllCombinationsAndGifts, MachinePay, ClockTransitions, ReminderTiming,
-            YouTubeHosts, Persistence, RewardRestart, InvalidSaves];
+            YouTubeHosts, Persistence, RewardRestart, InvalidSaves, Artwork.Validate];
         int failed = 0;
         foreach (var test in tests)
         {
@@ -347,8 +347,11 @@ internal static class Program
         Tick(60);
         reminder.CloseNow();
         Check(reminder.Stage == ReminderStage.Waving);
-        settings.Enabled = false;
+        settings.CloseYouTube = true;
         Tick(61);
+        Check(reminder.Stage == ReminderStage.Warning && reminder.Seconds == 15);
+        settings.Enabled = false;
+        Tick(62);
         Check(!reminder.Visible);
     }
 
