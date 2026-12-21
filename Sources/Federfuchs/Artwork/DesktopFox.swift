@@ -10,8 +10,15 @@ enum DesktopFox {
     static let impact = CGPoint(x: 209, y: 42)
     static let runCount = 8
     static let writeCount = 4
-    static let strikeCount = 12
-    static let contact = 7
+    static let strikeMilliseconds = [
+        44,44,44,44,44,44,44,44,44,44,44,44,44,44, // load
+        36,36,36,36,                              // hold
+        50,43,36,29,22,                           // accelerate
+        60,                                       // contact
+        34,36,38,42,44,48,52,56                   // recoil and settle
+    ]
+    static let strikeCount = strikeMilliseconds.count
+    static let contact = 23
 
     static func image(outfit: Int, pose: DesktopPose, carryingWhip: Bool = true, fur: Int = 0) -> CGImage {
         let canvas = Pixels(height: 150) // grid: ok 220 × 150 pixel animation canvas
@@ -50,19 +57,12 @@ private struct Motion {
     var writing: Int?
     var armed: Bool
     var lash = carrying
-    var flash = 0
+    var strike: WhipMotion?
     var bracing = false
 
-    static let carrying = WhipPose(paw: (84,79), grip:(99,57), loop: [
-        (111,43),(125,56),(136,39), (147,21),(114,19),(111,35), (107,51),(142,61),(148,33)])
+    static let carrying = WhipPose.carrying
     static let winding = WhipPose(paw:(79,70), grip:(89,45), loop: [
         (92,29),(122,46),(130,28), (138,10),(109,7),(104,23), (97,45),(139,49),(151,29)])
-    static let swinging = WhipPose(paw:(92,73), grip:(113,56), loop: [
-        (126,43),(110,18),(142,20), (168,22),(146,43),(142,34), (136,21),(163,19),(178,28)])
-    static let touching = WhipPose(paw:(102,79), grip:(127,70), loop: [
-        (137,67),(151,54),(163,53), (177,52),(179,57),(190,50), (199,45),(204,44),(209,42)])
-    static let recovering = WhipPose(paw:(96,82), grip:(120,69), loop: [
-        (149,54),(161,68),(161,41), (161,19),(128,37),(149,51), (167,61),(175,41),(188,37)])
 
     init(_ pose: DesktopPose, carryingWhip: Bool) {
         armed = carryingWhip
@@ -117,31 +117,23 @@ private struct Motion {
             bracing = true
         case let .strike(index):
             armed = true
-            let i = min(11,max(0,index))
-            lean = [0,-2,-4,-5,-3,1,7,10,8,6,3,0][i]
-            bob = [0,-1,-2,-3,-4,-2,0,3,4,3,1,0][i]
-            near = Leg((44,109),(42-i*min(11-i,3)/2,123))
-            far = Leg((65+lean,110),(66+max(0,lean/2),123))
-            elbow = (37-lean,88+bob/2)
-            paw = (43-lean*2,98-abs(lean))
-            tail = -lean
-            bracing = i == 6
-            flash = i == DesktopFox.contact ? 8 : 0
-            switch i {
-            case 0...3: lash = Self.carrying.toward(Self.winding,i,3)
-            case 4...5: lash = Self.winding.toward(Self.swinging,i-3,2)
-            case 6...7: lash = Self.swinging.toward(Self.touching,i-5,2)
-            case 8...9: lash = Self.touching.toward(Self.recovering,i-7,2)
-            default: lash = Self.recovering.toward(Self.carrying,i-9,2)
+            let action = WhipMotion(index)
+            strike = action
+            lash = action.standing
+            lean = action.lean
+            bob = action.dip * 2 / 3
+            tail = action.tail
+            let spread = action.spread
+            near = Leg((46-spread-lean/3,110+bob/3),(42-spread,123))
+            far = Leg((66+spread+lean/2,110+bob/3),(66+spread,123))
+            elbow = (37+spread-lean,88+bob)
+            paw = (43+spread*2-lean*2,98-abs(lean)-spread/2)
+            if lean > 8 {
+                paw.0 -= (lean-8)/2
+                elbow.0 += (lean-8)/2
             }
+            bracing = action.closed
         }
-    }
-}
-
-private extension WhipPose {
-    func moved(_ dx: Int, _ dy: Int) -> WhipPose {
-        func translate(_ p: Dot) -> Dot { (p.0+dx,p.1+dy) }
-        return WhipPose(paw:translate(paw), grip:translate(grip), loop:loop.map(translate))
     }
 }
 
@@ -169,7 +161,12 @@ private extension Pixels {
 
         // Offset the rear limbs so the nearer paw reads in front of the coat.
         leg((x+7,y+11),motion.far,far:true)
-        if motion.armed {
+        if motion.strike != nil {
+            let fore = motion.lash.paw
+            let shoulder = (x + (fore.0 < x ? -10 : 12),y-10)
+            let elbow = (fore.0 < x ? fore.0+7 : (shoulder.0+fore.0)/2, max(fore.1,shoulder.1)+5)
+            limb([shoulder,elbow,fore],5,red)
+        } else if motion.armed {
             limb([(x+13,y-10),(x+20,y-3),motion.lash.paw],5,red)
         } else {
             limb([(x+13,y-10),motion.farElbow,motion.farPaw],5,red)
@@ -193,17 +190,26 @@ private extension Pixels {
             oval(x+1,y-13,18,6,0x30935f)
             line([(x-14,y-12),(x-1,y-9),(x+15,y-11)],0xa9d963)
         }
-        desktopFace(outfit, x: motion.lean-35, y: max(-3,motion.bob),
-                    closed: motion.bracing, alert: motion.armed)
+        if let action = motion.strike {
+            if action.behindHead || action.overhead { drawLash(motion.lash,flash:0) }
+            if action.behindHead { drawGrip(motion.lash) }
+            strikeHead(outfit,action,standing:true)
+        } else {
+            desktopFace(outfit, x: motion.lean-35, y: max(-3,motion.bob),
+                        closed: motion.bracing, alert: motion.armed)
+        }
         if let writing = motion.writing {
             pocketBook(writing, paw:motion.paw)
             limb([(x-10,y-10),motion.elbow,motion.paw],5,fur)
             desktopPaw(motion.paw)
         }
         guard motion.armed else { return }
-        drawLash(motion.lash,flash:motion.flash)
-        drawGrip(motion.lash)
-        if motion.flash > 0 {
+        if let action = motion.strike { swingStreak(action.frame,seated:false) }
+        if motion.strike?.behindHead != true {
+            if motion.strike?.overhead != true { drawLash(motion.lash,flash:0) }
+            drawGrip(motion.lash)
+        }
+        if motion.strike?.flash == 8 {
             let u = Int(DesktopFox.impact.x), v = Int(DesktopFox.impact.y)
             for (dx, dy) in [(-12,-10),(-8,11)] {
                 star(u+dx,v+dy,3,ink)

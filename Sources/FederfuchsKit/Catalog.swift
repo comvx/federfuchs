@@ -46,13 +46,14 @@ public enum ShopCategory: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .places: ["Drinnen", "Draußen", "Natur", "Reisen", "Fantasie"]
         case .outfits: ["Accessoires", "Neue Hüte"]
-        case .furs: ["Naturtöne", "Bunte Farben"]
+        case .furs: ["Fellfarben"]
         case .machines: ["Modelle"]
         }
     }
 
     public func items(in section: Int) -> ArraySlice<ShopItem> {
         guard sections.indices.contains(section) else { return [] }
+        if self == .furs { return items[...] }
         return items.dropFirst(section * 4).prefix(4)
     }
 

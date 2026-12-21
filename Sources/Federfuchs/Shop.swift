@@ -25,10 +25,10 @@ struct Shop: View {
                     Text(title)
                         .font(Ink.small.bold())
                         .lineLimit(1)
-                        .foregroundStyle(selected ? Ink.green : Ink.dim)
+                        .foregroundStyle(selected ? Ink.accent : Ink.dim)
                         .frame(maxWidth: .infinity).frame(height: 28)
                         .overlay(alignment: .bottom) {
-                            if selected { Capsule().fill(Ink.green).frame(height: 2) }
+                            if selected { Capsule().fill(Ink.accent).frame(height: 2) }
                         }
                 }
                 .buttonStyle(SoftButton(quiet: true))
@@ -92,17 +92,105 @@ struct Shop: View {
             .padding(.vertical, 4)
             .background(Ink.bar, in: RoundedRectangle(cornerRadius: Ink.radius))
             .padding(.horizontal, 20)
-            if locations { themes }
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 8) {
-                    ForEach(category.items(in: desk.shelf)) { item in
-                        ShopCard(desk: desk, item: item)
+            if category == .furs {
+                FurStudio(desk: desk)
+            } else {
+                cards(for: category)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder private func cards(for category: ShopCategory) -> some View {
+        let locations = category == .places
+        if locations { themes }
+        // Section links reposition the same continuous grid. Scrolling only
+        // updates the highlighted link and never forces another jump.
+        GeometryReader { viewport in
+            let height = max(1, viewport.size.height)
+            let sections = category.sections.indices
+            let initial = CGFloat(desk.shelf) / CGFloat(max(1, sections.count - 1))
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(sections, id: \.self) { section in
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 8) {
+                                ForEach(category.items(in: section)) { item in
+                                    ShopCard(desk: desk, item: item)
+                                }
+                            }
+                            .padding(.horizontal, 20).padding(.vertical, locations ? 8 : 12)
+                            .frame(minHeight: height, alignment: .top)
+                            .id(section)
+                        }
                     }
                 }
-                .padding(.horizontal, 20).padding(.vertical, locations ? 8 : 12)
+                .defaultScrollAnchor(UnitPoint(x: 0, y: initial), for: .initialOffset)
+                .onChange(of: desk.shopJump) { _, _ in reader.scrollTo(desk.shelf, anchor: .top) }
+                .onScrollGeometryChange(for: Int.self) { geometry in
+                    let offset = max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+                    return min(sections.count - 1, Int((offset / height).rounded()))
+                } action: { _, section in
+                    desk.scrolled(in: category, to: section)
+                }
             }
-            .id("\(category.rawValue)-\(desk.shelf)")
+            .id(category)
         }
+    }
+}
+
+private struct FurStudio: View {
+    let desk: Desk
+    private var item: ShopItem { Game.furs[desk.furSelection] }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ItemScene(game: desk.game, item: item)
+                .frame(width: 400, height: 172)
+                .scaleEffect(1.12, anchor: UnitPoint(x: 0.12, y: 0.30))
+                .clipShape(RoundedRectangle(cornerRadius: Ink.radius))
+            HStack(spacing: 12) {
+                ForEach(Game.furs) { fur in
+                    swatch(fur)
+                }
+            }
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title).font(Ink.heading)
+                    Text(desk.game.equipped(item) ? "Deine Fellfarbe" : "Vorschau")
+                        .font(Ink.small).foregroundStyle(Ink.dim)
+                }
+                Spacer()
+                ShopAction(desk: desk, item: item)
+            }
+            .padding(.horizontal, 8)
+        }
+        .padding(.horizontal, 20).padding(.top, 12)
+    }
+
+    private func swatch(_ fur: ShopItem) -> some View {
+        let selected = item == fur
+        let rgb = FoxCoat.at(fur.index).main
+        let color = Color(red: Double(rgb >> 16) / 255,
+                          green: Double((rgb >> 8) & 255) / 255,
+                          blue: Double(rgb & 255) / 255)
+        return Button { desk.tryFur(fur.index) } label: {
+            Circle().fill(color)
+                .overlay { Circle().strokeBorder(Ink.text.opacity(0.24), lineWidth: 1) }
+                .padding(4)
+                .overlay { Circle().strokeBorder(selected ? Ink.accent : .clear, lineWidth: 2) }
+                .overlay(alignment: .bottomTrailing) {
+                    if desk.game.equipped(fur) {
+                        Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                            .foregroundStyle(Ink.paper, Ink.text).background(Ink.paper, in: Circle())
+                    }
+                }
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain).help(fur.title)
+        .accessibilityLabel(fur.title)
+        .accessibilityValue(desk.game.equipped(fur) ? "Aktiv" : desk.game.owns(fur) ? "Gekauft" : "Vorschau")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -113,7 +201,7 @@ private struct ShopCard: View {
     @State private var hovered = false
     private var zoom: CGFloat { item.category == .places ? 1 : item.category == .machines ? 1.93 : 1.32 }
     private var anchor: UnitPoint {
-        item.category == .machines ? UnitPoint(x: 0.56, y: 0.8) : UnitPoint(x: 0.06, y: 0)
+        item.category == .machines ? UnitPoint(x: 0.38, y: 0.88) : UnitPoint(x: 0.06, y: 0)
     }
 
     var body: some View {
@@ -125,7 +213,7 @@ private struct ShopCard: View {
                     .overlay(alignment: .topTrailing) {
                         if hovered {
                             Image(systemName: "plus.magnifyingglass")
-                                .foregroundStyle(Ink.green).padding(4)
+                                .foregroundStyle(Ink.accent).padding(4)
                                 .background(Ink.paper, in: Circle()).padding(4)
                         }
                     }
@@ -220,7 +308,7 @@ private struct ShopAction: View {
     var body: some View {
         if game.equipped(item) {
             Label("Aktiv", systemImage: "checkmark.circle.fill")
-                .frame(height: 28).foregroundStyle(Ink.green)
+                .frame(height: 28).foregroundStyle(Ink.accent)
         } else if game.owns(item) {
             Button("Auswählen") { equip() }.accessibilityLabel("\(item.title) auswählen")
         } else if let price = item.price {

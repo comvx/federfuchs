@@ -19,7 +19,7 @@ struct Options: View {
                 .font(Ink.small).foregroundStyle(Ink.dim).fixedSize(horizontal: false, vertical: true)
             if desk.save.global {
                 if desk.permitted {
-                    Label("Eingabeüberwachung erlaubt", systemImage: "checkmark.circle").foregroundStyle(Ink.green)
+                    Label("Eingabeüberwachung erlaubt", systemImage: "checkmark.circle").foregroundStyle(Ink.accent)
                 } else {
                     HStack {
                         Text("Freigabe fehlt").foregroundStyle(Ink.rust)
@@ -71,7 +71,7 @@ struct TimerPage: View {
                 Text("Pause").tag(true)
             }.pickerStyle(.segmented).labelsHidden().disabled(clock.running)
             Text(clock.display(at: desk.now)).monospacedDigit()
-                .font(.system(size: 52, weight: .bold, design: .rounded)).foregroundStyle(Ink.green)
+                .font(.system(size: 52, weight: .bold, design: .rounded)).foregroundStyle(Ink.accent)
             HStack {
                 Button(clock.running ? "Anhalten" : clock.paused == nil ? "Starten" : "Fortsetzen") {
                     desk.toggleTimer()

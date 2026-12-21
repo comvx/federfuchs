@@ -104,7 +104,7 @@ struct Pages: View {
             HStack(spacing: 12) {
                 Image(systemName: skill == .speed ? "keyboard" : skill == .quality ? "pencil.tip" : "books.vertical.fill")
                     .font(.title2).frame(width: 36, height: 36)
-                    .foregroundStyle(Ink.green).background(Ink.faint, in: RoundedRectangle(cornerRadius: Ink.radius))
+                    .foregroundStyle(Ink.accent).background(Ink.faint, in: RoundedRectangle(cornerRadius: Ink.radius))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(skill.title).font(Ink.heading)
                     Text("Stufe \(game.level(skill)) von 4").font(Ink.small).foregroundStyle(Ink.rust)
@@ -115,7 +115,7 @@ struct Pages: View {
                         if desk.game.upgrade(skill) { desk.show("\(skill.title) verbessert!") }
                     } label: { HStack { Image(systemName: "arrow.up"); Money(value: cost) } }
                     .disabled(game.coins < cost).help("Verbessern für \(cost) Münzen")
-                } else { Text("Maximum").foregroundStyle(Ink.green) }
+                } else { Text("Maximum").foregroundStyle(Ink.accent) }
             }
             Text(skill.detail).font(Ink.small).foregroundStyle(Ink.dim)
         }
@@ -134,7 +134,7 @@ struct Pages: View {
                 }
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: letter.read ? "envelope.open" : "envelope.badge.fill").foregroundStyle(Ink.green)
+                    Image(systemName: letter.read ? "envelope.open" : "envelope.badge.fill").foregroundStyle(Ink.accent)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(letter.title)
                         Text(letter.sender).font(Ink.small).foregroundStyle(Ink.dim)
@@ -219,7 +219,7 @@ struct Pages: View {
 
     private func empty(_ symbol: String, _ title: String, _ detail: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: symbol).font(.largeTitle).foregroundStyle(Ink.green)
+            Image(systemName: symbol).font(.largeTitle).foregroundStyle(Ink.accent)
             Text(title).font(Ink.heading)
             Text(detail).font(Ink.body).foregroundStyle(Ink.dim)
                 .multilineTextAlignment(.center).frame(maxWidth: 300)

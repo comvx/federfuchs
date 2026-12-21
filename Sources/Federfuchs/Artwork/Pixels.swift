@@ -16,6 +16,7 @@ final class Pixels {
 
     var seed: UInt32 = 42
     var coat = FoxCoat.at(0)
+    var compactStrike = false
 
     func image(transparent: Bool = false) -> CGImage {
         let alpha: CGImageAlphaInfo = transparent ? .premultipliedFirst : .noneSkipFirst

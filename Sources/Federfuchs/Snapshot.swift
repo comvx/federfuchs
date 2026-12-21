@@ -22,8 +22,9 @@ enum Snapshot {
                     "furs": .furs, "colors": .furs, "machines": .machines
                 ]
                 if let category = stores[name] {
-                    let pages = ["outdoors": 1, "nature": 2, "travel": 3, "fantasy": 4, "hats": 1, "colors": 1]
+                    let pages = ["outdoors": 1, "nature": 2, "travel": 3, "fantasy": 4, "hats": 1]
                     desk.openStore(category, shelf: pages[name] ?? 0)
+                    if name == "colors" { desk.tryFur(5) }
                     desk.navigate(.shop)
                 } else {
                     desk.navigate(Page.allCases.first { String(describing: $0) == name } ?? .home)

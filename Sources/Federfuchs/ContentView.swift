@@ -6,7 +6,7 @@ struct ContentView: View {
     var body: some View {
         let size = desk.compact ? Ink.miniSize : Ink.panelSize
         VStack(spacing: 0) {
-            header.gridProbe("Kopf", area: "Panel")
+            if !desk.compact { header.gridProbe("Kopf", area: "Panel") }
             Group {
                 if desk.compact {
                     MiniAtelier(desk: desk)
@@ -33,7 +33,7 @@ struct ContentView: View {
         .frame(width: size.width, height: size.height)
         .font(Ink.body).foregroundStyle(Ink.text)
         .background(Ink.paper)
-        .tint(Ink.green)
+        .tint(Ink.accent)
         .buttonStyle(SoftButton())
         .environment(\.locale, Locale(identifier: "de_DE"))
         .gridArea("Panel", inset: 0)
@@ -53,27 +53,21 @@ struct ContentView: View {
             }
             HStack(spacing: 4) {
                 Spacer()
-                if !desk.compact {
-                    foxButton
-                    sizeButton
-                }
+                foxButton
+                sizeButton
                 Button {
                     desk.setPinned(!desk.save.pinned)
                 } label: {
                     Image(systemName: desk.save.pinned ? "pin.fill" : "pin")
-                        .foregroundStyle(desk.save.pinned ? Ink.green : Ink.dim)
+                        .foregroundStyle(desk.save.pinned ? Ink.accent : Ink.dim)
                         .rotationEffect(.degrees(30)).frame(width: 20)
                 }.help("Immer im Vordergrund").accessibilityLabel("Immer im Vordergrund")
                     .accessibilityValue(desk.save.pinned ? "Ein" : "Aus")
-                if desk.compact {
-                    sizeButton
-                } else {
-                    Button {
-                        desk.navigate(desk.page == .settings ? .home : .settings)
-                    } label: {
-                        Image(systemName: desk.page == .settings ? "xmark" : "gearshape").frame(width: 20)
-                    }.help("Einstellungen (⌘,)").accessibilityLabel("Einstellungen")
-                }
+                Button {
+                    desk.navigate(desk.page == .settings ? .home : .settings)
+                } label: {
+                    Image(systemName: desk.page == .settings ? "xmark" : "gearshape").frame(width: 20)
+                }.help("Einstellungen (⌘,)").accessibilityLabel("Einstellungen")
             }
             .padding(.trailing, 12)
         }
@@ -85,15 +79,15 @@ struct ContentView: View {
         let title = desk.fox.outside ? "Zurück ins Atelier" : "Kurz auf den Schreibtisch"
         return Button { desk.fox.toggle() } label: {
             Image(systemName: desk.fox.outside ? "pawprint.fill" : "pawprint")
-                .foregroundStyle(desk.fox.outside ? Ink.green : Ink.dim).frame(width: 20)
+                .foregroundStyle(desk.fox.outside ? Ink.accent : Ink.dim).frame(width: 20)
         }.help("\(title) (⌘D)").accessibilityLabel(title)
     }
 
     private var sizeButton: some View {
         Button { desk.toggleSize() } label: {
-            Image(systemName: desk.compact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+            Image(systemName: "arrow.down.right.and.arrow.up.left")
                 .frame(width: 20)
-        }.help("Kompaktansicht (⌘K)").accessibilityLabel(desk.compact ? "Vergrößern" : "Verkleinern")
+        }.help("Kompaktansicht (⌘K)").accessibilityLabel("Verkleinern")
     }
 
     private var navigation: some View {
@@ -113,7 +107,7 @@ struct ContentView: View {
                         Text(page.title).font(Ink.small.bold())
                     }
                     .frame(maxWidth: .infinity).frame(height: 44)
-                    .foregroundStyle(selected ? Ink.green : Ink.dim)
+                    .foregroundStyle(selected ? Ink.accent : Ink.dim)
                     .background(selected ? Ink.faint : .clear, in: RoundedRectangle(cornerRadius: Ink.radius))
                 }
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -254,51 +248,5 @@ struct Atelier: View {
                 }
             }
         }
-    }
-}
-
-private struct MiniAtelier: View {
-    let desk: Desk
-    var body: some View {
-        VStack(spacing: 0) {
-            StudioScene(place: desk.game.place, outfit: desk.game.outfit, sleeping: desk.sleeping && !desk.reminder.visible,
-                        typing: desk.typing, reminding: desk.reminder.holdingWhip, away: desk.fox.outside,
-                        fur: desk.game.fur, machine: desk.game.machine)
-                .frame(height: 160)
-            if desk.reminder.visible {
-                ReminderBanner(desk: desk).padding(.horizontal, 8).frame(height: 52)
-            } else {
-                status
-            }
-        }
-    }
-
-    private var status: some View {
-        Button { desk.toggleSize() } label: {
-            VStack(spacing: 4) {
-                HStack {
-                    if desk.save.paused {
-                        Text("Zählung pausiert")
-                    } else if desk.game.reward != nil {
-                        Label("Geschafft!", systemImage: "checkmark.circle.fill")
-                    } else if let project = desk.game.active {
-                        Text("\(desk.game.words) / \(project.words) Wörter").monospacedDigit()
-                    } else {
-                        Text(desk.game.minimalist ? "Ziel setzen" : "Auftrag wählen")
-                    }
-                    Spacer()
-                    if desk.save.clock.running {
-                        Text(desk.save.clock.display(at: desk.now)).monospacedDigit()
-                    } else {
-                        Money(value: desk.game.coins)
-                    }
-                }
-                if let project = desk.game.active {
-                    Gauge(fraction: Double(desk.game.words) / Double(project.words))
-                }
-            }.padding(.horizontal, 8).contentShape(Rectangle())
-        }
-        .buttonStyle(SoftButton(quiet: true))
-        .frame(height: 52).help("Atelier öffnen")
     }
 }

@@ -112,7 +112,7 @@ struct BrowserPermissions: View {
         } else {
             switch access[browser] {
             case .granted:
-                Label("Erlaubt", systemImage: "checkmark.circle.fill").foregroundStyle(Ink.green)
+                Label("Erlaubt", systemImage: "checkmark.circle.fill").foregroundStyle(Ink.accent)
             case .needsConsent:
                 Button("Freigeben") {
                     guard let target = browsers.running().first(where: { $0.browser == browser }) else { return }

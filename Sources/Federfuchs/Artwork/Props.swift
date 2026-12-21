@@ -1,3 +1,17 @@
+/// Both wrists and the machine sample the same eight-frame typing cycle.
+/// Frame zero doubles as the resting pose, with neither key depressed.
+struct KeyStroke {
+    let frame: Int
+    private static let height = [0, -1, -3, -2, 0, 1, 0, 0]
+    var left: Int { Self.height[frame%8] }
+    var right: Int { Self.height[(frame+4)%8] }
+
+    func depth(_ column: Int, _ row: Int) -> Int {
+        guard row == 0 else { return 0 }
+        return (column == 1 && left == 1) || (column == 6 && right == 1) ? 1 : 0
+    }
+}
+
 extension Pixels {
     func desk() {
         let ink: RGB = 0x49242e, shadow: RGB = 0x833936
@@ -97,148 +111,151 @@ extension Pixels {
 
     func typewriter(_ frame: Int, machine: Int = 0) {
         let ink: RGB = 0x36232e
-        let shift = 6 - frame % 6
-        // Carriage, platen and paper.
-        box(111+shift,64,151+shift,68,ink)
-        box(112+shift,65,150+shift,65,0xa87857)
-        box(119+shift,51,145+shift,70,ink)
-        box(120+shift,52,144+shift,68,0xfff4cf)
-        box(121+shift,52,143+shift,53,0xffffff)
-        for y in [56,58,60] { box(123+shift,y,140+shift,y,0xc69472) }
-        box(123+shift,62,131+shift+frame%6,62,0xc69472)
-        box(112,65,150,73,ink)
-        box(113,66,149,66,0x86565a)
-        for x in [111+shift,150+shift] {
-            box(x-2,62,x+2,70,ink)
-            box(x-1,63,x+1,66,0x67505a)
+        // The carriage moves one pixel on a strike, then glides back.
+        let stroke = KeyStroke(frame: frame)
+        let advance = min(4, (frame%24+3)/4)
+        let shift = 2-advance + max(0,frame%24-20)
+        box(81+shift,71,121+shift,75,ink)
+        box(82+shift,72,120+shift,72,0xa87857)
+        box(88+shift,63,110+shift,76,ink)
+        box(89+shift,64,109+shift,75,0xfff4cf)
+        box(90+shift,64,108+shift,66,0xffffff)
+        for y in [67,69,71] { box(91+shift,y,107+shift,y,0xc69472) }
+        box(91+shift,73,98+shift+advance,73,0xc69472)
+        box(82,75,120,77,ink)
+        box(83,76,119,76,0x86565a)
+        for x in [81+shift,120+shift] {
+            box(x-2,69,x+2,77,ink)
+            box(x-1,70,x+1,73,0x67505a)
         }
         switch machine {
-        case 1: vintageTypewriter(); return
-        case 2: electricTypewriter(frame); return
-        case 3: gildedTypewriter(); return
+        case 1: vintageTypewriter(stroke); return
+        case 2: electricTypewriter(stroke); return
+        case 3: gildedTypewriter(stroke); return
         default: break
         }
         // Enamel housing, chrome inset and brass badge.
-        shape([(105,95),(108,74),(112,69),(150,69),(154,74),(157,95),(154,97),(107,97)],0x18444c,ink)
-        shape([(109,90),(110,74),(113,70),(149,70),(152,74),(153,90)],0x308482)
-        box(113,70,148,71,0x8ce0b8)
-        box(111,74,112,89,0x62be9b)
-        box(124,73,138,77,ink)
-        box(125,74,137,76,0xf4bf59)
-        box(128,75,134,75,0x995848)
-        shape([(104,91),(110,80),(150,80),(156,91)],ink)
+        shape([(75,99),(78,78),(82,73),(120,73),(124,78),(127,99),(124,101),(77,101)],0x18444c,ink)
+        shape([(79,94),(80,78),(83,74),(119,74),(122,78),(123,94)],0x308482)
+        box(83,74,118,75,0x8ce0b8)
+        box(81,78,82,93,0x62be9b)
+        box(94,77,108,81,ink)
+        box(95,78,107,80,0xf4bf59)
+        box(98,79,104,79,0x995848)
+        shape([(74,95),(80,84),(120,84),(126,95)],ink)
         for y in 0..<3 {
             for x in 0..<9 {
-                let a = 111+x*5-y, b = 81+y*4
+                let a = 81+x*5-y, b = 85+y*4+stroke.depth(x,y)
                 box(a,b,a+2,b+2,0xad7657)
                 box(a,b,a+2,b+1,0xffe7aa)
             }
         }
-        box(101,92,156,95,ink)
-        box(102,93,155,94,0x389a90)
-        box(119,92,138,93,0xffca6b)
+        box(71,96,126,99,ink)
+        box(72,97,125,98,0x389a90)
+        box(89,96,108,97,0xffca6b)
     }
 }
 
 private extension Pixels {
-    func vintageTypewriter() {
+    func vintageTypewriter(_ stroke: KeyStroke) {
         let ink: RGB = 0x38222b, chrome: RGB = 0xf9e2c7
         // Rounded lacquer shell with two ribbon spools and chrome return lever.
-        for x in [114,148] {
-            oval(x,70,5,4,ink)
-            oval(x,70,4,3,0xa64339)
-            oval(x,69,2,1,chrome)
+        for x in [84,118] {
+            oval(x,74,5,4,ink)
+            oval(x,74,4,3,0xa64339)
+            oval(x,73,2,1,chrome)
         }
-        line([(151,71),(157,70),(161,60),(167,60)],ink)
-        box(162,58,168,61,ink)
-        box(163,59,167,60,chrome)
-        shape([(103,92),(105,75),(110,70),(152,70),(157,75),(159,93),
-               (155,98),(108,98)],0x882636,ink)
-        shape([(106,88),(107,76),(112,71),(149,71),(155,76),(156,90)],0xe23a32)
-        line([(108,79),(110,74),(114,72),(147,72),(152,74)],0xff9870)
-        box(115,73,121,73,0xffe6ac)
-        line([(106,82),(154,82)],0xffcc8b)
-        oval(132,76,8,4,ink)
-        oval(132,76,7,3,chrome)
-        line([(128,77),(130,75),(131,77),(133,75),(135,76)],0xbc4337)
-        shape([(105,93),(112,81),(150,81),(157,93)],ink)
+        line([(121,76),(128,75),(132,65),(137,65)],ink)
+        line([(121,75),(127,74),(131,64),(137,64)],ink)
+        box(132,62,138,65,ink)
+        box(133,63,137,64,chrome)
+        shape([(73,96),(75,79),(80,74),(122,74),(127,79),(129,97),
+               (125,102),(78,102)],0x882636,ink)
+        shape([(76,92),(77,80),(82,75),(119,75),(125,80),(126,94)],0xe23a32)
+        line([(78,83),(80,78),(84,76),(117,76),(122,78)],0xff9870)
+        box(85,77,91,77,0xffe6ac)
+        line([(76,86),(124,86)],0xffcc8b)
+        oval(102,80,8,4,ink)
+        oval(102,80,7,3,chrome)
+        line([(98,81),(100,79),(101,81),(103,79),(105,80)],0xbc4337)
+        shape([(75,97),(82,85),(120,85),(127,97)],ink)
         for row in 0...2 {
             for col in 0...8 {
-                let x = 113+col*5-row, y = 83+row*4
+                let x = 83+col*5-row, y = 87+row*4+stroke.depth(col,row)
                 oval(x,y,2,1,0xd39073)
                 box(x-1,y-1,x+1,y,chrome)
             }
         }
-        box(101,93,160,96,ink)
-        box(103,94,158,95,0xff6044)
-        box(120,93,144,95,chrome)
+        box(71,97,130,100,ink)
+        box(73,98,128,99,0xff6044)
+        box(90,97,114,99,chrome)
     }
 
-    func electricTypewriter(_ frame: Int) {
+    func electricTypewriter(_ stroke: KeyStroke) {
         let ink: RGB = 0x17192e, neon: RGB = 0x78f5fb
         // Low, angular cover, illuminated touch keys and a miniature level meter.
-        shape([(103,96),(103,80),(112,68),(151,68),(160,80),(160,96),
-               (156,98),(107,98)],0x233057,ink)
-        shape([(106,79),(113,69),(149,69),(157,79)],0x384b8f)
-        line([(107,79),(114,70),(148,70),(155,79)],0x639bfd)
-        box(117,71,145,77,ink)
-        box(119,73,132,75,0x23677e)
-        box(119,73,125+frame%6,75,neon)
-        for x in [135,138,141] { dot(x,74,neon) }
-        for x in [105,154] {
-            box(x,81,x+3,90,0x0b1936)
-            for y in [82,85,88] { box(x+1,y,x+2,y,0x559df1) }
+        shape([(73,100),(73,84),(82,72),(121,72),(130,84),(130,100),
+               (126,102),(77,102)],0x233057,ink)
+        shape([(76,83),(83,73),(119,73),(127,83)],0x384b8f)
+        line([(77,83),(84,74),(118,74),(125,83)],0x639bfd)
+        box(87,75,115,81,ink)
+        box(89,77,102,79,0x23677e)
+        box(89,77,95+abs(5-stroke.frame%10),79,neon)
+        for x in [105,108,111] { dot(x,78,neon) }
+        for x in [75,124] {
+            box(x,85,x+3,94,0x0b1936)
+            for y in [86,89,92] { box(x+1,y,x+2,y,0x559df1) }
         }
-        box(109,79,153,92,ink)
+        box(79,83,123,96,ink)
         for y in 0...2 {
             for x in 0...8 {
-                let a = 111+x*5-y, b = 80+y*4
+                let a = 81+x*5-y, b = 84+y*4+stroke.depth(x,y)
                 box(a,b,a+3,b+2,0x334579)
                 box(a,b,a+3,b,0x6794f6)
                 dot(a+1,b+1,neon)
             }
         }
-        line([(102,94),(109,94),(114,96),(149,96),(154,94),(161,94)],neon)
-        box(120,92,143,94,0x6489e0)
-        box(122,92,141,92,neon)
-        star(157,70,2,neon)
+        line([(72,98),(79,98),(84,100),(119,100),(124,98),(131,98)],neon)
+        box(90,96,113,98,0x6489e0)
+        box(92,96,111,96,neon)
+        star(127,74,2,neon)
     }
 
-    func gildedTypewriter() {
+    func gildedTypewriter(_ stroke: KeyStroke) {
         let ink: RGB = 0x231a2a, gold: RGB = 0xfabb40, gleam: RGB = 0xfff8aa
         // Stepped Art Deco case, gilt sunburst, dark keys and emerald inlay.
-        for x in [105,151] {
-            box(x,66,x+6,96,ink)
-            box(x+1,67,x+5,93,0xbc6c2c)
-            box(x+2,67,x+3,91,gleam)
-            oval(x+3,66,3,3,ink)
-            oval(x+3,66,2,2,gold)
-            dot(x+3,65,gleam)
+        for x in [75,121] {
+            box(x,70,x+6,100,ink)
+            box(x+1,71,x+5,97,0xbc6c2c)
+            box(x+2,71,x+3,95,gleam)
+            oval(x+3,70,3,3,ink)
+            oval(x+3,70,2,2,gold)
+            dot(x+3,69,gleam)
         }
-        shape([(106,94),(106,73),(114,73),(114,69),(122,69),(122,66),
-               (141,66),(141,69),(149,69),(149,73),(156,73),(156,94)],gold,ink)
-        box(110,74,152,91,ink)
-        box(116,70,147,76,ink)
-        box(123,67,140,75,ink)
-        for x in stride(from:113,through:149,by:4) {
-            line([(131,80),(x,69+abs(x-131)/3)],gold)
+        shape([(76,98),(76,77),(84,77),(84,73),(92,73),(92,70),
+               (111,70),(111,73),(119,73),(119,77),(126,77),(126,98)],gold,ink)
+        box(80,78,122,95,ink)
+        box(86,74,117,80,ink)
+        box(93,71,110,79,ink)
+        for x in stride(from:83,through:119,by:4) {
+            line([(101,84),(x,73+abs(x-101)/3)],gold)
         }
-        oval(131,76,6,5,ink)
-        oval(131,76,5,4,gleam)
-        shape([(131,72),(135,76),(131,79),(127,76)],0x11866e)
-        box(130,74,131,75,0x9cffe0)
-        box(107,80,155,93,0xc97a2b)
+        oval(101,80,6,5,ink)
+        oval(101,80,5,4,gleam)
+        shape([(101,76),(105,80),(101,83),(97,80)],0x11866e)
+        box(100,78,101,79,0x9cffe0)
+        box(77,84,125,97,0xc97a2b)
         for row in 0...2 {
             for col in 0...8 {
-                let x = 111+col*5-row, y = 81+row*4
+                let x = 81+col*5-row, y = 85+row*4+stroke.depth(col,row)
                 box(x,y,x+3,y+2,ink)
                 box(x+1,y,x+2,y,gleam)
             }
         }
-        box(100,93,161,98,ink)
-        box(101,94,160,95,gold)
-        box(104,97,157,97,0xe6a641)
-        box(120,92,142,94,gleam)
-        for x in [101,158] { star(x,92,2,gleam) }
+        box(70,97,131,102,ink)
+        box(71,98,130,99,gold)
+        box(74,101,127,101,0xe6a641)
+        box(90,96,112,98,gleam)
+        for x in [71,128] { star(x,96,2,gleam) }
     }
 }

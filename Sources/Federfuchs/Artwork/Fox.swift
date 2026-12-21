@@ -2,8 +2,8 @@ extension Pixels {
     func fox(_ outfit: Int, _ sleeping: Bool, _ typing: Bool, _ frame: Int, reminding: Bool = false) {
         let ink: RGB = 0x38202a, fur: RGB = coat.main, red: RGB = coat.shade
         let gold: RGB = coat.light, white: RGB = coat.white, cream: RGB = coat.cream
-        let bounce = sleeping ? 4+frame/5%2 : (typing ? frame%2 : frame/8%2)
-        let wag = abs(3-frame/3%7)
+        let bounce = sleeping ? 1+frame/5%2 : (typing ? frame/12%2 : frame/8%2)-3
+        let wag = abs(3-frame/(typing ? 8 : 3)%7)
         // Plume and pale tail tip.
         shape([(81,92),(64,96),(51,95),(43,91),(38,85),(35,78),(35,66),
                (38,57),(43,50+wag),(53,44+wag),(52,49+wag),(61,47+wag),
@@ -19,27 +19,16 @@ extension Pixels {
         shape([(38,66),(41,57),(45,51+wag),(52,46+wag),(51,51+wag),
                (58,49+wag),(56,58),(52,61),(48,59),(46,63),(43,62)],white)
         line([(38,73),(40,80),(45,85),(52,88)],gold)
-        // Haunch and bib.
-        oval(85,79,19,18,ink)
-        oval(85,79,17,16,red)
-        oval(84,81,15,13,fur)
-        oval(93,81,10,13,cream)
-        oval(94,80,8,10,white)
-        oval(79,89,10,6,red)
-        oval(78,88,9,6,fur)
-        box(76,83,80,83,gold)
-        oval(88,93,6,3,ink)
-        let left = typing ? (frame%2)*4 : 0
-        oval(108,78,7,6,ink)
-        oval(108,78,6,4,coat.shade)
-        if !reminding {
-            shape([(77,76),(82,74),(92,81),(104,83-left),(106,90-left),
-                   (95,92),(86,90),(80,86)],ink)
-            shape([(78,76),(82,75),(91,82),(99,83-left),(99,89-left),
-                   (90,90),(82,86)],red)
-            shape([(78,76),(81,75),(91,82),(97,84-left),(96,87-left),(86,86)],fur)
-            box(99,85-left,106,90-left,ink)
-        }
+        // Seated squarely behind the keys. Both shoulders stay planted.
+        oval(93,79,23,18,ink)
+        oval(93,79,21,16,red)
+        oval(94,81,20,13,fur)
+        oval(99,81,11,13,cream)
+        oval(99,80,9,10,white)
+        oval(78,89,10,6,red)
+        oval(77,88,9,6,fur)
+        box(75,83,79,83,gold)
+        oval(87,93,6,3,ink)
         if outfit == 1 {
             shape([(69,67),(103,67),(102,76),(91,79),(79,77),(75,83),(74,91),
                    (63,89),(66,82),(70,74)],0x173c3e,ink)
@@ -146,17 +135,42 @@ extension Pixels {
         }
     }
 
-    // Two paws sit above the keys, alternating when an input event arrives.
     func paws(_ typing: Bool, _ frame: Int, reminding: Bool = false) {
-        let ink: RGB = 0x38202a
-        let left = typing ? (frame%2)*4 : 0
-        let right = typing ? 4-left : 0
-        for (x,y) in [(113,80-right),(106,87-left)] where !reminding || x == 113 {
-            oval(x,y,8,5,ink)
-            oval(x,y-1,7,3,coat.paw)
-            box(x-1,y-3,x+3,y-3,coat.pawLight)
-            box(x+3,y+1,x+3,y+3,ink)
+        if reminding {
+            writingArm(center: 113, side: -1, dy: 0)
+            whip(frame)
+            return
         }
-        if reminding { whip(frame) }
+        // At 12 fps a two-paw cycle spans eight cels. Pause at the top
+        // of a small lift, press the key and ease back to rest.
+        let stroke = KeyStroke(frame: typing ? frame : 0)
+        writingArm(center: 88, side: 1, dy: stroke.left)
+        writingArm(center: 113, side: -1, dy: stroke.right)
+    }
+
+    private func writingArm(center x: Int, side: Int, dy: Int) {
+        let ink: RGB = 0x38202a
+        let y = 82+dy
+        // Upper arms tuck beneath the cheeks. The outer elbows stay
+        // low while each wrist flexes independently over the home row.
+        let elbow = side == 1 ? 79 : 117
+        // The far shoulder begins just under the right cheek. Its upper
+        // contour remains visible even at the carriage's rightmost stop.
+        let reach = (x-elbow)*side
+        let joint = side == 1 ? 67 : 64
+        func arm(_ outline: [Dot], _ tone: RGB) {
+            shape(outline.map { (elbow+$0.0*side,$0.1) },tone)
+        }
+        arm([(-5,75),(-2,joint+4),(6,joint),(9,joint+3),(reach+3,y-2),
+             (reach,y+3),(reach-7,y+3),(-4,80)],ink)
+        arm([(-4,75),(-1,joint+5),(6,joint+1),(8,joint+3),(reach+2,y-2),
+             (reach,y+2),(reach-6,y+2),(-3,79)],coat.shade)
+        arm([(-3,75),(0,joint+5),(6,joint+1),(8,joint+4),(reach+1,y-3),
+             (reach-4,y),(-2,77)],coat.main)
+        box(elbow+2*side-1,71,elbow+2*side+2,71,coat.light)
+        oval(x,y,7,4,ink)
+        oval(x,y,6,3,coat.paw)
+        box(x-3,y-2,x+2,y-2,coat.pawLight)
+        for a in [x-1,x+3] { box(a,y+2,a,y+3,ink) }
     }
 }

@@ -27,7 +27,8 @@ private extension Game {
     for category in ShopCategory.allCases {
         let items = category.items
         #expect(category.sections.indices.flatMap { category.items(in: $0) } == items)
-        #expect(category.sections.indices.allSatisfy { (1...4).contains(category.items(in: $0).count) })
+        let capacity = category == .furs ? 6 : 4
+        #expect(category.sections.indices.allSatisfy { (1...capacity).contains(category.items(in: $0).count) })
         #expect(category.items(in: -1).isEmpty && category.items(in: Int.max).isEmpty)
         #expect(items.map(\.index) == Array(items.indices))
         #expect(items.allSatisfy { $0.category == category })

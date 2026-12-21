@@ -156,7 +156,20 @@ final class Desk {
     @ObservationIgnored var resize: ((Bool) -> Void)?
     private(set) var category: ShopCategory = .places
     private(set) var shelf = 0
+    private(set) var shopJump = 0
+
+    func scrolled(in store: ShopCategory, to section: Int) {
+        guard store == category, previewItem == nil, store.sections.indices.contains(section),
+              shelf != section else { return }
+        shelf = section
+    }
+
     private(set) var previewItem: ShopItem?
+    private(set) var furSelection = 0
+
+    func tryFur(_ index: Int) {
+        if Game.furs.indices.contains(index) { furSelection = index }
+    }
 
     func preview(_ item: ShopItem) {
         openStore(item.category, shelf: item.index / 4)
@@ -167,7 +180,9 @@ final class Desk {
     func openStore(_ category: ShopCategory, shelf: Int = 0) {
         previewItem = nil
         self.category = category
+        if category == .furs { furSelection = game.fur }
         self.shelf = category.sections.indices.contains(shelf) ? shelf : 0
+        shopJump &+= 1
     }
 
     var openLetter: Int?

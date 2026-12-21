@@ -95,8 +95,8 @@ final class WorkspaceFox {
 
     private func home(in window: NSWindow) -> CGPoint {
         let frame = window.frame
-        let sceneHeight: CGFloat = desk?.compact == true ? 160 : 222
-        return CGPoint(x: frame.minX + 0.34 * frame.width, y: frame.maxY - 40 - sceneHeight * 0.86)
+        let compact = desk?.compact == true
+        return CGPoint(x: frame.minX + (compact ? 124 : 160), y: frame.maxY - (compact ? 190 : 230))
     }
 
     private func nextTo(_ window: NSWindow) -> CGPoint {
@@ -173,7 +173,7 @@ final class WorkspaceFox {
         if !reduced {
             for index in 0..<DesktopFox.contact where !Task.isCancelled {
                 draw(.strike(index), at: feet, right: facing, whip: true)
-                try? await Task.sleep(for: .milliseconds(68))
+                try? await Task.sleep(for: .milliseconds(DesktopFox.strikeMilliseconds[index]))
             }
         }
         guard !Task.isCancelled else { return }
@@ -184,12 +184,12 @@ final class WorkspaceFox {
     private func retreat() async {
         guard trip == .strike else { return }
         if !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(96))
+            try? await Task.sleep(for: .milliseconds(DesktopFox.strikeMilliseconds[DesktopFox.contact]))
             markerPanel?.orderOut(nil)
             if !reduced {
                 for index in (DesktopFox.contact + 1)..<DesktopFox.strikeCount where !Task.isCancelled {
                     draw(.strike(index), at: position, right: right, whip: true)
-                    try? await Task.sleep(for: .milliseconds(64))
+                    try? await Task.sleep(for: .milliseconds(DesktopFox.strikeMilliseconds[index]))
                 }
             }
         }

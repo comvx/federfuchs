@@ -13,22 +13,23 @@ enum Ink {
             NSColor(rgb: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? night : day)
         })
     }
-    static let paper = pair(0xfff8e9, 0x2b2626)
-    static let bar = pair(0xf5e8d0, 0x39302d)
-    static let text = pair(0x412c25, 0xffeed8)
-    static let dim = pair(0x795e4d, 0xd6beab)
-    static let line = pair(0xdec8a7, 0x615047)
-    static let green = pair(0x23634e, 0x9ad8b6)
-    static let faint = pair(0xd9e8ce, 0x294639)
-    static let action = pair(0x307154, 0xa4dcb4)
-    static let onAction = pair(0xfffbea, 0x113629)
-    static let rust = pair(0xa74524, 0xffb286)
+    // One burnt-orange accent on warm, low-chroma paper.
+    static let paper = pair(0xfffbf6, 0x221f20)
+    static let bar = pair(0xf6efe8, 0x302c2c)
+    static let text = pair(0x302321, 0xfff7ee)
+    static let dim = pair(0x715c52, 0xd1bdb1)
+    static let line = pair(0xe6d7cc, 0x504542)
+    static let accent = pair(0xa83c12, 0xffad78)
+    static let faint = pair(0xfce8d9, 0x4b3024)
+    static let action = pair(0xb83f10, 0xffa268)
+    static let onAction = pair(0xfffcf6, 0x361506)
+    static let rust = pair(0x9e3515, 0xffb586)
     static let title = Font.system(size: 22, weight: .bold, design: .serif)
     static let heading = Font.system(size: 16, weight: .bold, design: .rounded)
     static let small = Font.system(size: 12, weight: .medium, design: .rounded)
     static let body = Font.system(size: 14, weight: .semibold, design: .rounded)
     static let radius: CGFloat = 8
-    static let miniSize = CGSize(width: 320, height: 252)
+    static let miniSize = CGSize(width: 320, height: 222)
     static let panelSize = CGSize(width: 440, height: 528)
 }
 
@@ -47,12 +48,12 @@ struct SoftButton: ButtonStyle {
             configuration.label
                 .font(quiet ? Ink.body : .system(size: 13, weight: .bold, design: .rounded))
                 .padding(.horizontal, quiet ? 4 : 12).frame(minHeight: 28)
-                .foregroundStyle(primary && enabled ? Ink.onAction : quiet ? Ink.text : Ink.green)
-                .background(primary && enabled ? Ink.action : quiet ? Color.clear : Ink.faint)
+                .foregroundStyle(!enabled ? Ink.dim : primary ? Ink.onAction : quiet ? Ink.text : Ink.accent)
+                .background(primary && enabled ? Ink.action : quiet ? Color.clear : enabled ? Ink.faint : Ink.bar)
                 .overlay(Ink.text.opacity(enabled ? (configuration.isPressed ? 0.17 : hovered ? 0.08 : 0) : 0))
                 .clipShape(RoundedRectangle(cornerRadius: Ink.radius))
                 .contentShape(Rectangle())
-                .opacity(enabled ? 1 : 0.66)
+                .opacity(enabled ? 1 : 0.87)
                 .onHover { hovered = $0 }
         }
     }

@@ -47,6 +47,9 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         desk.pinWindow = { [weak self] pin in self?.panel.level = pin ? .floating : .normal }
         desk.resize = { [weak self] compact in
             guard let panel = self?.panel else { return }
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                panel.standardWindowButton(button)?.isHidden = compact
+            }
             let old = panel.frame
             let size = compact ? Ink.miniSize : Ink.panelSize
             let rect = NSRect(x: old.maxX - size.width, y: old.maxY - size.height,
