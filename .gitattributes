@@ -1,0 +1,10 @@
+# Preserve the exact signed executable, resource seals and archive bytes.
+Downloads/*.zip binary
+Downloads/*.exe binary
+Downloads/*.app/** binary
+*.ffart binary
+*.icns binary
+*.ico binary
+*.png binary
+*.gif binary
+*.sh text eol=lf

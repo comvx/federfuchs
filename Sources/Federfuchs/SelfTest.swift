@@ -17,6 +17,7 @@ enum SelfTest {
         func check(_ condition: Bool, _ name: String) {
             if !condition { print("FAIL \(name)"); exit(1) }
             print("PASS \(name)")
+            fflush(nil)
         }
         if CommandLine.arguments.contains("--verify-relaunch") {
             check(desk.storageError == nil && desk.game.outfit == 1 && desk.game.place == 3,
@@ -31,6 +32,13 @@ enum SelfTest {
         let blocker = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { _ in nil }
         defer { if let blocker { NSEvent.removeMonitor(blocker) } }
         if let screen = window.screen { window.setFrameOrigin(NSPoint(x: screen.visibleFrame.minX + 12, y: screen.visibleFrame.minY + 12)) }
+        // The self-test has a simulated browser and sends events directly to
+        // its own window. It can run on a CI desktop without a visible Space.
+        desk.panelVisible = { [weak window] in
+            guard let window else { return false }
+            return window.isVisible && !window.isMiniaturized
+        }
+        desk.reminderSessionActive = { true }
         desk.start()
         try? await Task.sleep(for: .milliseconds(350))
         check(window.isVisible && window.canBecomeKey, "window accepts input")
@@ -45,15 +53,28 @@ enum SelfTest {
             try? await Task.sleep(for: .milliseconds(190))
         }
         func wheel(_ pixels: Int32) async {
+            window.displayIfNeeded()
             guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
                                       wheel1: pixels, wheel2: 0, wheel3: 0) else { return }
             let point = NSPoint(x: 110, y: window.frame.height - 210)
             let screenPoint = window.convertPoint(toScreen: point)
             event.location = CGPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
-            if let wheel = NSEvent(cgEvent: event) {
-                window.contentView?.hitTest(point)?.scrollWheel(with: wheel)
+            if let wheel = NSEvent(cgEvent: event), let target = window.contentView?.hitTest(point) {
+                if window.occlusionState.contains(.visible) {
+                    target.scrollWheel(with: wheel)
+                } else if let scroll = target.enclosingScrollView {
+                    // AppKit ignores wheel events on an occluded desktop. Apply
+                    // the same pixel delta to the native clip view in that case.
+                    let clip = scroll.contentView
+                    var bounds = clip.bounds
+                    bounds.origin.y -= wheel.scrollingDeltaY
+                    clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
+                    scroll.reflectScrolledClipView(clip)
+                    print("INFO occluded panel, using native clip view")
+                }
             }
             try? await Task.sleep(for: .milliseconds(450))
+            window.displayIfNeeded()
         }
         func waitUntil(_ label: String, _ ready: () -> Bool) async {
             let end = ContinuousClock.now + .seconds(5)
@@ -93,9 +114,9 @@ enum SelfTest {
             await click(76, 388)
             check(desk.testingGame && desk.page == .shop && desk.game.coins == 5_000, "start test shop")
             await wheel(-307)
-            check(desk.shelf == 2, "scroll down to Natur using the wheel")
+            check(desk.shelf == 2, "scroll down to Natur")
             await wheel(307)
-            check(desk.shelf == 1, "scroll up to Draußen using the wheel")
+            check(desk.shelf == 1, "scroll up to Draußen")
             await click(110, 206)
             check(desk.previewItem == Game.places[4], "open full-size Palmenstrand preview")
             await click(40, 353)
@@ -137,15 +158,25 @@ enum SelfTest {
                         desk.openStore(category, shelf: shelf)
                         try? await Task.sleep(for: .milliseconds(22))
                         window.displayIfNeeded()
+                        if desk.category != category || desk.shelf != shelf {
+                            check(false, "expected \(category) section \(shelf), got \(desk.category) section \(desk.shelf)")
+                        }
                     }
                 }
             }
             check(desk.game.coins == budget && desk.page == .shop, "all \(stores.count * stores.count) shop transitions")
             await click(70, 108)
+            check(desk.category == .places && desk.shelf == 0, "reopen location grid at the first theme")
             await click(140, 148)
+            check(desk.shelf == 1, "jump to owned outdoor locations")
             await click(312, 445)
             check(desk.game.place == 7 && desk.game.coins == budget, "return to an owned location at no cost")
             await click(165, 108)
+            check(desk.category == .outfits && desk.shelf == 0, "open accessories")
+            await wheel(-339)
+            check(desk.shelf == 1, "scroll down to new hats")
+            await wheel(339)
+            check(desk.shelf == 0, "scroll up to accessories")
             await click(300, 65)
             check(desk.category == .outfits && desk.shelf == 1, "open new hat shelf")
             await click(110, 269)
@@ -286,9 +317,12 @@ enum SelfTest {
             check(desk.save.pinned && window.level == .floating, "pin")
             await click(350, 20)
             check(desk.compact && window.frame.size == Ink.miniSize, "compact layout")
-            check(window.standardWindowButton(.closeButton)?.isHidden == true, "mini view hides all titlebar controls")
+            let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+            check(buttons.allSatisfy { window.standardWindowButton($0)?.isHidden == true },
+                  "mini view hides all titlebar controls")
             await click(158, 107, clickCount: 2)
-            check(window.standardWindowButton(.closeButton)?.isHidden == false, "restore titlebar controls")
+            check(buttons.allSatisfy { window.standardWindowButton($0)?.isHidden == false },
+                  "restore titlebar controls")
             check(!desk.compact && window.frame.size == Ink.panelSize, "restore layout")
             await click(220, 284)
             check(desk.game.mood == 100, "click care")

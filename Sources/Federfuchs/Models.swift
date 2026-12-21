@@ -151,6 +151,10 @@ final class Desk {
         }
     }
     @ObservationIgnored var panelVisible: () -> Bool = { false }
+    @ObservationIgnored var reminderSessionActive: () -> Bool = {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session != nil && session?["CGSSessionScreenIsLocked"] as? Bool != true
+    }
     var page = Page.home
     var compact = false
     @ObservationIgnored var resize: ((Bool) -> Void)?
@@ -361,8 +365,7 @@ final class Desk {
                   panelVisible(), NSApp.isActive || globalActive else { return false }
             guard Date().timeIntervalSince(lastActivity) >= reminderSettings.delay else { return true }
         }
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        return session != nil && session?["CGSSessionScreenIsLocked"] as? Bool != true
+        return reminderSessionActive()
     }
 
     func count(_ n: Int) {

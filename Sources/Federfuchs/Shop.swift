@@ -104,37 +104,35 @@ struct Shop: View {
     @ViewBuilder private func cards(for category: ShopCategory) -> some View {
         let locations = category == .places
         if locations { themes }
-        // Section links reposition the same continuous grid. Scrolling only
-        // updates the highlighted link and never forces another jump.
+        // A link sets the initial position of a continuous grid. Only a new
+        // request changes its identity. Wheel motion just updates the highlight.
         GeometryReader { viewport in
             let height = max(1, viewport.size.height)
             let sections = category.sections.indices
+            let jump = desk.shopJump
             let initial = CGFloat(desk.shelf) / CGFloat(max(1, sections.count - 1))
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(sections, id: \.self) { section in
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 8) {
-                                ForEach(category.items(in: section)) { item in
-                                    ShopCard(desk: desk, item: item)
-                                }
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(sections, id: \.self) { section in
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 8) {
+                            ForEach(category.items(in: section)) { item in
+                                ShopCard(desk: desk, item: item)
                             }
-                            .padding(.horizontal, 20).padding(.vertical, locations ? 8 : 12)
-                            .frame(minHeight: height, alignment: .top)
-                            .id(section)
                         }
+                        .padding(.horizontal, 20).padding(.vertical, locations ? 8 : 12)
+                        .frame(minHeight: height, alignment: .top)
                     }
                 }
-                .defaultScrollAnchor(UnitPoint(x: 0, y: initial), for: .initialOffset)
-                .onChange(of: desk.shopJump) { _, _ in reader.scrollTo(desk.shelf, anchor: .top) }
-                .onScrollGeometryChange(for: Int.self) { geometry in
-                    let offset = max(0, geometry.contentOffset.y + geometry.contentInsets.top)
-                    return min(sections.count - 1, Int((offset / height).rounded()))
-                } action: { _, section in
-                    desk.scrolled(in: category, to: section)
-                }
             }
-            .id(category)
+            .defaultScrollAnchor(UnitPoint(x: 0, y: initial), for: .initialOffset)
+            .onScrollGeometryChange(for: Int.self) { geometry in
+                let offset = max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+                return min(sections.count - 1, Int((offset / height).rounded()))
+            } action: { _, section in
+                guard desk.shopJump == jump else { return }
+                desk.scrolled(in: category, to: section)
+            }
+            .id(jump)
         }
     }
 }

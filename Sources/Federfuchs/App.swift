@@ -30,6 +30,11 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
         panel = DeskPanel(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                         backing: .buffered, defer: false)
         panel.delegate = self
+        (panel as? DeskPanel)?.restoreAtelier = { [weak self] in
+            guard let desk = self?.desk, desk.compact else { return false }
+            desk.toggleSize()
+            return true
+        }
         panel.title = "Federfuchs"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -194,6 +199,15 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenu
 }
 
 final class DeskPanel: NSPanel {
+    var restoreAtelier: (() -> Bool)?
+
+    // A full-size SwiftUI host also covers the title bar. Handle the double
+    // click before AppKit starts dragging the mini panel by its background.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, event.clickCount == 2, restoreAtelier?() == true { return }
+        super.sendEvent(event)
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }

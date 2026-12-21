@@ -17,8 +17,6 @@ struct MiniAtelier: View {
                 .padding(.leading, 48)
                 .frame(width: Ink.miniSize.width, height: Ink.miniSize.height)
                 .clipped()
-            DragSurface { desk.toggleSize() }
-                .accessibilityHidden(true)
             if controls {
                 VStack {
                     HStack(spacing: 8) {
@@ -79,21 +77,4 @@ struct MiniAtelier: View {
         if let goal = desk.game.active { return "\(desk.game.words) / \(goal.words)" }
         return "Atelier"
     }
-}
-
-private struct DragSurface: NSViewRepresentable {
-    var restore: () -> Void
-
-    final class Surface: NSView {
-        var restore: (() -> Void)?
-        override var mouseDownCanMoveWindow: Bool { false }
-
-        override func mouseDown(with event: NSEvent) {
-            if event.clickCount == 2 { restore?() }
-            else { window?.performDrag(with: event) }
-        }
-    }
-
-    func makeNSView(context: Context) -> Surface { Surface() }
-    func updateNSView(_ view: Surface, context: Context) { view.restore = restore }
 }
