@@ -1,0 +1,17 @@
+{
+  "name": "Federfuchs – YouTube-Pause",
+  "description": "Nach einem Klick kann Federfuchs während einer Schreibpause YouTube-Tabs in diesem Profil schließen.",
+  "manifest_version": 3,
+  "version": "1.0.0",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": [
+    "https://youtube.com/*", "http://youtube.com/*",
+    "https://www.youtube.com/*", "http://www.youtube.com/*",
+    "https://m.youtube.com/*", "http://m.youtube.com/*",
+    "https://youtu.be/*", "http://youtu.be/*",
+    "https://www.youtu.be/*", "http://www.youtu.be/*"
+  ],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Federfuchs verbinden" },
+  "incognito": "not_allowed"
+}
